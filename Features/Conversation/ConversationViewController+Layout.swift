@@ -1,3 +1,4 @@
+import MidgarCore
 import PsybeamCore
 import UIKit
 
@@ -37,13 +38,18 @@ extension ConversationViewController {
         buttonRow.spacing = 14
         buttonRow.translatesAutoresizingMaskIntoConstraints = false
 
+        captionCard.translatesAutoresizingMaskIntoConstraints = false
+        convoRoot.addSubview(captionCard)
+        transcriptRail.translatesAutoresizingMaskIntoConstraints = false
+        convoRoot.addSubview(transcriptRail)
         [statusLabel, promptLabel, translatedLabel, sourceLabel, consentButton, micSettingsButton, noticeButton, coachLabel, buttonRow, gearGlass, languageBarHost, cloudBadge]
             .forEach { convoRoot.addSubview($0) }
         convoRoot.addLayoutGuide(captionColumn)
         convoRoot.addLayoutGuide(controlColumn)
 
         NSLayoutConstraint.activate(
-            columnConstraints() + captionConstraints() + controlConstraints() + topBarConstraints() + stackedConstraints)
+            columnConstraints() + captionConstraints() + controlConstraints() + topBarConstraints()
+                + stackedConstraints + railConstraints())
     }
 
     /// The two zones' horizontal extents. Their constants are the only thing a
@@ -133,6 +139,24 @@ extension ConversationViewController {
         [sideRowBottom, sideBadgeBottom, sideCoachBottom]
     }
 
+    /// The transcript column on the leading edge of a wide canvas, under the
+    /// gear and the language bar and clear of the bottom edge, with the shade
+    /// behind the caption following the words it has to keep legible.
+    func railConstraints() -> [NSLayoutConstraint] {
+        let safe = convoRoot.safeAreaLayoutGuide
+        return [
+            railWidth,
+            transcriptRail.leadingAnchor.constraint(equalTo: convoRoot.leadingAnchor, constant: 10),
+            transcriptRail.topAnchor.constraint(equalTo: safe.topAnchor, constant: 66),
+            transcriptRail.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -12),
+
+            captionCard.leadingAnchor.constraint(equalTo: captionColumn.leadingAnchor, constant: -12),
+            captionCard.trailingAnchor.constraint(equalTo: captionColumn.trailingAnchor, constant: 12),
+            cardTopAtStatus,
+            cardTopAtPrompt,
+            captionCard.bottomAnchor.constraint(equalTo: sourceLabel.bottomAnchor, constant: 22),
+        ]
+    }
     /// The caption sits just above centre, but gives way upward rather than let
     /// it and its source line run into the coach line above the buttons. That
     /// happens with a long caption on the smallest screens, including the
@@ -165,8 +189,10 @@ extension ConversationViewController {
             DispatchQueue.main.async { [weak self] in self?.view.setNeedsLayout() }
         }
         let insets = convoRoot.safeAreaInsets
+        let fold = foldRegion()
         let plan = ConversationLayoutPlan(
-            size: size, safeInsets: insets, fold: foldRegion(), topBarBottom: insets.top + 8 + 46 + 12)
+            size: size, safeInsets: insets, fold: fold?.frame, foldIsActive: fold?.isActive ?? false,
+            topBarBottom: insets.top + 8 + 46 + 12)
         guard plan != appliedPlan else { return }
         let previous = appliedPlan
         appliedPlan = plan
@@ -178,6 +204,9 @@ extension ConversationViewController {
         captionCenter.constant = plan.captionCenterOffset
         promptCenter.constant = plan.captionCenterOffset - Self.promptAboveCaption
         buttonRowHeight.constant = plan.buttonRowHeight
+        railWidth.constant = plan.transcriptWidth
+        transcriptRail.isHidden = plan.transcriptWidth == 0
+        transcriptRail.show(turns)
         if previous?.arrangement != plan.arrangement { applyArrangement(plan.arrangement) }
         if previous?.captionPointSize != plan.captionPointSize { captionSizeChanged() }
     }
@@ -200,12 +229,17 @@ extension ConversationViewController {
         refreshResting()
     }
 
-    /// The fold, whether or not the device is bent: its frame does not change
-    /// with the pose, so the layout needs no pose and no angle.
-    func foldRegion() -> CGRect? {
+    /// The fold's frame and whether the device is bent enough for it to be a
+    /// real gap. The frame does not change with the pose, so a landscape window
+    /// can divide on it either way; a tall one only moves its caption above it
+    /// while the fold is actually there, or a flat window would leave the lower
+    /// half empty for no reason.
+    func foldRegion() -> (frame: CGRect, isActive: Bool)? {
         #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
-            return convoRoot.reservedRegions(kind: .division, options: .includeInactive).first?.frame
+            guard let region = convoRoot.reservedRegions(kind: .division, options: .includeInactive).first
+            else { return nil }
+            return (region.frame, region.isActive)
         }
         #endif
         return nil

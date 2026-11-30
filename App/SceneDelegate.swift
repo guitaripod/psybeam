@@ -41,10 +41,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         guard URLContexts.contains(where: { Self.isWalkthroughLink($0.url) }),
-              let conversation = window?.rootViewController as? ConversationViewController
+              let conversation
         else { return }
         MidgarLog.info("walkthrough link opened", category: .app)
         conversation.replayWalkthrough()
+    }
+
+    /// The conversation screen at the root of the navigation controller that
+    /// gives it the system's side bar on the Duo.
+    private var conversation: ConversationViewController? {
+        (window?.rootViewController as? UINavigationController)?.viewControllers.first as? ConversationViewController
     }
 
     /// `psybeam://try`, the in-app event's deep link, replays the destination
@@ -90,6 +96,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let localCall = RealtimeCallService(translationProvider: provider)
         let viewModel = ConversationViewModel(travelerCall: travelerCall, localCall: localCall)
         Task { await provider.settlePendingIfNeeded() }
-        return ConversationViewController(viewModel: viewModel, credits: credits)
+        let conversation = ConversationViewController(viewModel: viewModel, credits: credits)
+        let navigation = UINavigationController(rootViewController: conversation)
+        navigation.setNavigationBarHidden(true, animated: false)
+        return navigation
     }
 }

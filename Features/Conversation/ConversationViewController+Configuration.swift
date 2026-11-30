@@ -116,8 +116,8 @@ extension ConversationViewController {
         for label in [statusLabel, translatedLabel, sourceLabel, promptLabel, coachLabel] {
             label.translatesAutoresizingMaskIntoConstraints = false
             label.layer.shadowColor = UIColor.black.cgColor
-            label.layer.shadowOpacity = 0.55
-            label.layer.shadowRadius = 10
+            label.layer.shadowOpacity = 0.6
+            label.layer.shadowRadius = 6
             label.layer.shadowOffset = .zero
             label.layer.masksToBounds = false
         }
@@ -174,15 +174,20 @@ extension ConversationViewController {
     func configureCloudBadge() {
         let attachment = NSTextAttachment()
         attachment.image = UIImage(systemName: "cloud.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold))?
-            .withTintColor(UIColor.white.withAlphaComponent(0.5), renderingMode: .alwaysOriginal)
+            .withTintColor(UIColor.white.withAlphaComponent(0.7), renderingMode: .alwaysOriginal)
         let text = NSMutableAttributedString(attachment: attachment)
         text.append(NSAttributedString(string: "  " + String(localized: "Cloud AI"), attributes: [
             .font: UIFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.5),
+            .foregroundColor: UIColor.white.withAlphaComponent(0.7),
         ]))
         cloudBadge.attributedText = text
         cloudBadge.textAlignment = .center
         cloudBadge.translatesAutoresizingMaskIntoConstraints = false
+        cloudBadge.layer.shadowColor = UIColor.black.cgColor
+        cloudBadge.layer.shadowOpacity = 0.9
+        cloudBadge.layer.shadowRadius = 8
+        cloudBadge.layer.shadowOffset = .zero
+        cloudBadge.layer.masksToBounds = false
         cloudBadge.isAccessibilityElement = true
         cloudBadge.accessibilityLabel = String(localized: "Translated by cloud AI")
     }

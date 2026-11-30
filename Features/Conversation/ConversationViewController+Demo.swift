@@ -17,6 +17,7 @@ extension ConversationViewController {
         firstRun = demo.initialStage
         viewModel.showDemoPair(demo.phrasebook.pair)
         updateLanguages(demo.phrasebook.pair)
+        seedTranscript(from: demo)
         switch demo.mode {
         case "listening":
             showDemoTurn(line: 0, finished: false)
@@ -39,6 +40,23 @@ extension ConversationViewController {
 
 #if DEBUG
 extension ConversationViewController: DemoStage {
+    /// Fills the transcript with finished exchanges from the phrase table, a
+    /// pair at a time, so a wide canvas shows a conversation in progress and
+    /// never an empty column.
+    func seedTranscript(from demo: DemoConfiguration) {
+        guard demo.seed > 0 else { return }
+        for index in 0..<demo.seed {
+            let line = index + 2
+            let speaker = DemoPhrasebook.speaker(ofLine: line)
+            turns.append(ConversationTurn(
+                speaker: speaker,
+                said: demo.phrasebook.source(line: line),
+                read: demo.phrasebook.caption(line: line)
+            ))
+        }
+        transcriptRail.show(turns)
+    }
+
     func demoHold(_ speaker: Side) {
         talkButton(for: speaker).setActive(true)
         beginHold(speaker)
@@ -104,6 +122,8 @@ extension ConversationViewController: DemoStage {
         case "settings": openSettings()
         case "consent": presentConsent()
         case "destination": presentDestinationPicker()
+        case "transcript": presentTranscriptSheet()
+        case "store": presentStoreIfPossible()
         default: break
         }
     }

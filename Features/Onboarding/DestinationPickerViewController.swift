@@ -62,17 +62,26 @@ final class DestinationPickerViewController: UIViewController {
         skip.translatesAutoresizingMaskIntoConstraints = false
         skip.addAction(UIAction { [weak self] _ in self?.skip() }, for: .touchUpInside)
 
+        let fade = DestinationFadeView()
+        fade.translatesAutoresizingMaskIntoConstraints = false
+
         view.addSubview(collectionView)
+        view.addSubview(fade)
         view.addSubview(skip)
         NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            collectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: skip.topAnchor, constant: -4),
 
-            skip.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            skip.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
-            skip.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24),
+            fade.leadingAnchor.constraint(equalTo: collectionView.leadingAnchor),
+            fade.trailingAnchor.constraint(equalTo: collectionView.trailingAnchor),
+            fade.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor),
+            fade.heightAnchor.constraint(equalToConstant: 36),
+
+            skip.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            skip.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
+            skip.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
             skip.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
         ])
     }
@@ -158,6 +167,32 @@ extension DestinationPickerViewController: UICollectionViewDelegate {
 extension DestinationPickerViewController: UIAdaptivePresentationControllerDelegate {
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         onSkip?()
+    }
+}
+
+private final class DestinationFadeView: UIView {
+    private let gradient = CAGradientLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        gradient.colors = [
+            UIColor.systemGroupedBackground.withAlphaComponent(0).cgColor,
+            UIColor.systemGroupedBackground.cgColor,
+        ]
+        layer.addSublayer(gradient)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        CATransaction.commit()
     }
 }
 

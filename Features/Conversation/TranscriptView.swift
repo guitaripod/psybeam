@@ -1,0 +1,181 @@
+import PsybeamCore
+import UIKit
+
+/// One finished exchange: what was said, in the speaker's own language, and
+/// what the listener read on the big caption.
+struct ConversationTurn: Equatable, Sendable {
+    let speaker: Side
+    let said: String
+    let read: String
+}
+
+/// The conversation so far, as a quiet column of past turns. On a wide canvas
+/// it fills the leading edge beside the live caption, so re-reading what was
+/// just said costs no navigation at all; in a sheet it is the same list for a
+/// window too narrow to hold both.
+final class TranscriptView: UIView {
+    private let headerLabel = UILabel()
+    private let tableView = UITableView(frame: .zero, style: .plain)
+    private let emptyLabel = UILabel()
+    private var turns: [ConversationTurn] = []
+    private let showsHeader: Bool
+
+    init(showsHeader: Bool) {
+        self.showsHeader = showsHeader
+        super.init(frame: .zero)
+        headerLabel.isHidden = !showsHeader
+        build()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ turns: [ConversationTurn]) {
+        let grew = turns.count != self.turns.count
+        self.turns = turns
+        emptyLabel.isHidden = !turns.isEmpty
+        tableView.reloadData()
+        guard grew else { return }
+        scrollToLatest()
+    }
+
+    func scrollToLatest() {
+        guard !turns.isEmpty else { return }
+        tableView.layoutIfNeeded()
+        let last = IndexPath(row: turns.count - 1, section: 0)
+        guard tableView.numberOfRows(inSection: 0) > last.row else { return }
+        tableView.scrollToRow(at: last, at: .bottom, animated: true)
+    }
+
+    private func build() {
+        backgroundColor = UIColor(white: 0.04, alpha: 0.5)
+        layer.cornerRadius = 26
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        clipsToBounds = true
+
+        headerLabel.text = String(localized: "Transcript").uppercased()
+        headerLabel.font = .systemFont(ofSize: 11, weight: .bold)
+        headerLabel.textColor = UIColor.white.withAlphaComponent(0.45)
+        headerLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        tableView.backgroundColor = .clear
+        tableView.separatorStyle = .none
+        tableView.showsVerticalScrollIndicator = false
+        tableView.alwaysBounceVertical = true
+        tableView.contentInset = UIEdgeInsets(top: 2, left: 0, bottom: 8, right: 0)
+        tableView.register(TranscriptCell.self, forCellReuseIdentifier: TranscriptCell.reuseIdentifier)
+        tableView.dataSource = self
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 72
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+
+        emptyLabel.text = String(localized: "Your conversation appears here as you speak.")
+        emptyLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        emptyLabel.textColor = UIColor.white.withAlphaComponent(0.4)
+        emptyLabel.numberOfLines = 0
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        addSubview(headerLabel)
+        addSubview(tableView)
+        addSubview(emptyLabel)
+
+        NSLayoutConstraint.activate([
+            headerLabel.topAnchor.constraint(equalTo: topAnchor, constant: showsHeader ? 16 : -22),
+            headerLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            headerLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
+
+            tableView.topAnchor.constraint(equalTo: headerLabel.bottomAnchor, constant: 10),
+            tableView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            tableView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            tableView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+
+            emptyLabel.topAnchor.constraint(equalTo: tableView.topAnchor, constant: 6),
+            emptyLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            emptyLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+        ])
+    }
+}
+
+extension TranscriptView: UITableViewDataSource {
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        turns.count
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: TranscriptCell.reuseIdentifier, for: indexPath)
+        (cell as? TranscriptCell)?.show(turns[indexPath.row])
+        return cell
+    }
+}
+
+private final class TranscriptCell: UITableViewCell {
+    static let reuseIdentifier = "TranscriptCell"
+
+    private let bar = UIView()
+    private let captionLabel = UILabel()
+    private let sourceLabel = UILabel()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        backgroundColor = .clear
+        selectionStyle = .none
+        build()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ turn: ConversationTurn) {
+        let tint = turn.speaker == .traveler
+            ? UIColor(red: 0.34, green: 0.74, blue: 1.0, alpha: 1)
+            : UIColor(red: 0.42, green: 1.0, blue: 0.72, alpha: 1)
+        bar.backgroundColor = tint
+        captionLabel.text = turn.read
+        sourceLabel.text = turn.said == turn.read ? nil : turn.said
+    }
+
+    private func build() {
+        bar.layer.cornerRadius = 1.5
+        bar.translatesAutoresizingMaskIntoConstraints = false
+
+        captionLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        captionLabel.textColor = UIColor.white.withAlphaComponent(0.92)
+        captionLabel.numberOfLines = 3
+        captionLabel.translatesAutoresizingMaskIntoConstraints = false
+        captionLabel.layer.shadowColor = UIColor.black.cgColor
+        captionLabel.layer.shadowOpacity = 0.6
+        captionLabel.layer.shadowRadius = 6
+        captionLabel.layer.shadowOffset = .zero
+
+        sourceLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        sourceLabel.textColor = UIColor.white.withAlphaComponent(0.55)
+        sourceLabel.numberOfLines = 2
+        sourceLabel.translatesAutoresizingMaskIntoConstraints = false
+        sourceLabel.layer.shadowColor = UIColor.black.cgColor
+        sourceLabel.layer.shadowOpacity = 0.6
+        sourceLabel.layer.shadowRadius = 6
+        sourceLabel.layer.shadowOffset = .zero
+
+        contentView.addSubview(bar)
+        contentView.addSubview(captionLabel)
+        contentView.addSubview(sourceLabel)
+
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            bar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5),
+            bar.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -5),
+            bar.widthAnchor.constraint(equalToConstant: 3),
+
+            captionLabel.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
+            captionLabel.leadingAnchor.constraint(equalTo: bar.trailingAnchor, constant: 10),
+            captionLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -6),
+
+            sourceLabel.topAnchor.constraint(equalTo: captionLabel.bottomAnchor, constant: 3),
+            sourceLabel.leadingAnchor.constraint(equalTo: captionLabel.leadingAnchor),
+            sourceLabel.trailingAnchor.constraint(equalTo: captionLabel.trailingAnchor),
+            sourceLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
+        ])
+    }
+}

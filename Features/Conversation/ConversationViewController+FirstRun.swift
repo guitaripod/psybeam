@@ -20,11 +20,10 @@ extension ConversationViewController {
         consent.onDecline = { [weak self] in
             self?.dismiss(animated: true) { self?.refreshResting() }
         }
-        if let sheet = consent.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = false
+        presentSheet(consent) {
+            $0.detents = [.large()]
+            $0.prefersGrabberVisible = false
         }
-        present(consent, animated: true)
     }
 
     func continueAfterConsent() {
@@ -48,11 +47,10 @@ extension ConversationViewController {
             destinations: SupportedLanguages.destinations(forTraveler: displayedPair.traveler))
         picker.onPick = { [weak self] code in self?.finishDestination(choosing: code) }
         picker.onSkip = { [weak self] in self?.finishDestination(choosing: nil) }
-        if let sheet = picker.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = true
+        presentSheet(picker) {
+            $0.detents = [.large()]
+            $0.prefersGrabberVisible = true
         }
-        present(picker, animated: true)
     }
 
     func finishDestination(choosing code: String?) {

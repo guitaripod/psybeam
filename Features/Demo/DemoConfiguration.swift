@@ -72,6 +72,9 @@ struct DemoConfiguration {
     let coach: Bool
     let level: Float?
     let script: [DemoScriptEvent]
+    /// How many finished exchanges the transcript opens with, so a screenshot
+    /// of a wide canvas shows a conversation rather than an empty rail.
+    let seed: Int
 
     init?(environment: [String: String], uiLanguage: String) {
         guard let mode = environment["PSYBEAM_DEMO"], !mode.isEmpty else { return nil }
@@ -80,6 +83,7 @@ struct DemoConfiguration {
             ?? DemoPhrasebook(uiLanguage: uiLanguage)
         coach = environment["PSYBEAM_DEMO_COACH"] == "1"
         level = environment["PSYBEAM_DEMO_LEVEL"].flatMap(Float.init)
+        seed = max(0, environment["PSYBEAM_DEMO_SEED"].flatMap(Int.init) ?? 0)
         script = mode == "script" ? Self.loadScript(environment["PSYBEAM_DEMO_SCRIPT"]) : []
     }
 

@@ -12,6 +12,9 @@ final class ConversationViewController: UIViewController {
 
     let visualizer = WaveVisualizerView()
     let convoRoot = UIView()
+    let captionCard = CaptionCardView()
+    let transcriptRail = TranscriptView(showsHeader: true)
+    var turns: [ConversationTurn] = []
     let statusLabel = UILabel()
     let promptLabel = UILabel()
     let translatedLabel = UILabel()
@@ -43,6 +46,9 @@ final class ConversationViewController: UIViewController {
     lazy var captionCenter = makeCaptionCenter()
     lazy var promptCenter = promptLabel.centerYAnchor.constraint(equalTo: convoRoot.centerYAnchor, constant: -158)
     lazy var buttonRowHeight = buttonRow.heightAnchor.constraint(equalToConstant: ConversationLayoutPlan.defaultButtonHeight)
+    lazy var railWidth = transcriptRail.widthAnchor.constraint(equalToConstant: 0)
+    lazy var cardTopAtStatus = captionCard.topAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -22)
+    lazy var cardTopAtPrompt = captionCard.topAnchor.constraint(equalTo: promptLabel.topAnchor, constant: -24)
     lazy var languageBarCenterX = makeLanguageBarCenterX()
     lazy var captionColumnConstraints = (
         captionColumn.leftAnchor.constraint(equalTo: convoRoot.leftAnchor),
@@ -157,6 +163,7 @@ final class ConversationViewController: UIViewController {
         layoutVisualizer()
         layoutConvo()
         bind()
+        installBarChrome()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ConversationViewController, _) in
             self.refreshResting()
         }
@@ -256,7 +263,9 @@ final class ConversationViewController: UIViewController {
         credits.balanceChanges
             .receive(on: DispatchQueue.main)
             .sink { [weak self] balance in
-                guard let self, self.knownBalance != nil else { return }
+                guard let self else { return }
+                self.refreshMinutesItem()
+                guard self.knownBalance != nil else { return }
                 self.knownBalance = balance
                 self.refreshNotice()
             }
@@ -334,6 +343,7 @@ final class ConversationViewController: UIViewController {
         if text.isEmpty {
             promptLabel.text = Self.speakPrompt(for: spokenLanguage)
             promptLabel.textColor = speaker == .traveler ? travelerAccent : localAccent
+            followPromptWithCard(true)
             UIView.animate(withDuration: 0.25) {
                 self.promptLabel.alpha = 1
                 self.translatedLabel.alpha = 0
@@ -342,13 +352,23 @@ final class ConversationViewController: UIViewController {
             hasTranslation = true
             turnProducedText = true
             translationAudience = audience
+            translatedLabel.attributedText = nil
+            translatedLabel.textColor = .white
             translatedLabel.font = captionFont
             translatedLabel.text = text
+            followPromptWithCard(false)
             UIView.animate(withDuration: 0.2) {
                 self.promptLabel.alpha = 0
                 self.translatedLabel.alpha = 1
             }
         }
+    }
+
+    /// The card wraps whichever words are showing: the invitation while a turn
+    /// opens, then the translation and its source.
+    func followPromptWithCard(_ following: Bool) {
+        cardTopAtPrompt.priority = following ? .required : .defaultLow
+        cardTopAtStatus.priority = following ? .defaultLow : .required
     }
 
     var captionFont: UIFont {
@@ -450,6 +470,7 @@ final class ConversationViewController: UIViewController {
         notify.notificationOccurred(.success)
         notify.prepare()
         if !isDemo { ReviewPrompt.recordSuccess(in: view.window?.windowScene) }
+        recordTurn(speaker)
         pendingTurns.remove(speaker)
         let before = firstRun
         setFirstRun(firstRun.after(turnBy: speaker))
@@ -463,6 +484,18 @@ final class ConversationViewController: UIViewController {
                 self.translatedLabel.transform = base
             }
         })
+    }
+
+    /// Keeps the finished exchange for the transcript. The caption is what the
+    /// listener read and the source is what the speaker actually said, so the
+    /// history reads like the pair of lines the screen shows live.
+    func recordTurn(_ speaker: Side) {
+        let read = translatedLabel.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let said = sourceLabel.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !read.isEmpty || !said.isEmpty else { return }
+        turns.append(ConversationTurn(speaker: speaker, said: said, read: read))
+        if turns.count > 40 { turns.removeFirst(turns.count - 40) }
+        transcriptRail.show(turns)
     }
 
     /// Settings can withdraw consent or change either language, so the resting
@@ -484,11 +517,27 @@ final class ConversationViewController: UIViewController {
             if self.viewModel.pair != pairBeforeSettings { self.setFirstRun(.done) }
             self.refreshResting()
         }
-        if let sheet = settings.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = true
+        presentSheet(settings) {
+            $0.detents = [.large()]
+            $0.prefersGrabberVisible = true
         }
-        present(settings, animated: true)
+    }
+
+    /// A modal takes the whole window wherever the system draws the bars down
+    /// an edge: a page sheet is sized to the portrait display, so on the Duo it
+    /// runs off the bottom, leaves its bar items beside the side bar instead of
+    /// in it, and puts its trailing edge under the bar's column. Asking for the
+    /// sheet controller first would fix the style to `.pageSheet`, so the
+    /// detents are configured only when the sheet is what is being presented.
+    func presentSheet(
+        _ controller: UIViewController, configure: ((UISheetPresentationController) -> Void)? = nil
+    ) {
+        if VerticalBar.isPresent(in: traitCollection) {
+            controller.modalPresentationStyle = .fullScreen
+        } else if let configure, let sheet = controller.sheetPresentationController {
+            configure(sheet)
+        }
+        present(controller, animated: true)
     }
 
     /// Orientation always follows the audience of the current text: your speech

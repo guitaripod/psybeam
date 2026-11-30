@@ -85,9 +85,11 @@ extension ConversationViewController {
     /// top up minutes. The 402 of a session start does not say how many credits the session needed, so the store opens
     /// without a shortfall; a call that reports one passes it.
     func presentStoreIfPossible(shortfall: Int? = nil) {
+        let fullScreen = VerticalBar.isPresent(in: traitCollection)
         guard features.offersPurchases, presentedViewController == nil,
-              let store = CreditStoreSheet.makeController(credits: credits, shortfall: shortfall)
+              let store = CreditStoreSheet.makeController(
+                credits: credits, shortfall: shortfall, configuresSheet: !fullScreen)
         else { return }
-        present(store, animated: true)
+        presentSheet(store)
     }
 }

@@ -30,6 +30,7 @@ final class TalkButton: UIVisualEffectView {
         clipsToBounds = true
         layer.borderWidth = 2
         layer.borderColor = accent.withAlphaComponent(0.55).cgColor
+        contentView.backgroundColor = UIColor(white: 0.04, alpha: 0.32)
 
         icon.image = UIImage(systemName: micSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold))
         icon.tintColor = accent
@@ -43,7 +44,7 @@ final class TalkButton: UIVisualEffectView {
 
         hintLabel.text = hint
         hintLabel.font = .systemFont(ofSize: 12, weight: .semibold)
-        hintLabel.textColor = UIColor.white.withAlphaComponent(0.55)
+        hintLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         hintLabel.textAlignment = .center
 
         let stack = UIStackView(arrangedSubviews: [icon, languageLabel, hintLabel])

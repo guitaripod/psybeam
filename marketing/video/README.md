@@ -29,11 +29,13 @@ xcrun simctl io "$UDID" screenshot listening.png
 | | `coach-theirs` | Second coach step after your first turn: your line faces them, "Now hold 日本語 and answer…" sits above the buttons, their button breathes. |
 | | `destination` | The "Where are you headed?" picker. Picking a language plays on into the coach. |
 | | `consent`, `settings` | The consent sheet or Settings over the conversation. |
+| | `transcript`, `store` | The conversation transcript, or the credit store, as a sheet. |
 | | `script` | Plays a timed conversation for screen recording (below). |
 | | anything else | The idle screen. |
 | `PSYBEAM_DEMO_PAIR` | `<you>:<them>`, e.g. `en:ja`, `ja:en`, `en:zh-Hant` | The language pair for every mode, Settings included. Chinese takes `zh-Hans` (default) or `zh-Hant` for the captions' script. Default: you speak the UI language (English if unsupported) and they speak English, or French when you already speak English. |
 | `PSYBEAM_DEMO_COACH` | `1` | Runs the first-run coach during a `script` recording. |
 | `PSYBEAM_DEMO_LEVEL` | `0`–`1` | The aurora's audio level for still modes. Defaults to 0.6 for `listening`, `them`, `consent` and `settings`, 0 otherwise; lower it for more caption contrast. |
+| `PSYBEAM_DEMO_SEED` | a count | Opens the transcript with that many finished exchanges from the phrase table, so a wide canvas shows a conversation instead of an empty column. |
 | `PSYBEAM_DEMO_SCRIPT` | JSON array, or a path to a JSON file on the host | The `script` timeline. Omitted: a built-in 20 s, two-exchange conversation. |
 
 Captions come from a built-in phrase table covering all 22 languages: the traveler asks for the

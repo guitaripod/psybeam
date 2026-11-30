@@ -27,13 +27,16 @@ struct CreditStoreSheet: View {
 
 extension CreditStoreSheet {
     /// The sheet as UIKit presents it: a hosting controller that opens at medium height and grows to large. Nil where
-    /// the app has no wallet (a test host).
-    static func makeController(credits: CreditsModel, shortfall: Int? = nil) -> UIViewController? {
+    /// the app has no wallet (a test host). `configuresSheet` is false where the caller presents it full screen, since
+    /// asking a hosting controller for its sheet controller fixes it to a page sheet for good.
+    static func makeController(
+        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true
+    ) -> UIViewController? {
         guard let source = credits.source else {
             return nil
         }
         let host = UIHostingController(rootView: CreditStoreSheet(source: source, shortfall: shortfall))
-        if let sheet = host.sheetPresentationController {
+        if configuresSheet, let sheet = host.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
