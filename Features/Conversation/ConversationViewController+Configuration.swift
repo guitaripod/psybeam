@@ -192,6 +192,27 @@ extension ConversationViewController {
         cloudBadge.accessibilityLabel = String(localized: "Translated by cloud AI")
     }
 
+    /// The badge is the stranger's only sign that their words leave the phone,
+    /// so it cannot rely on the aurora staying dark. A translucent pill behind
+    /// the words keeps it readable over the shader's white highlights without
+    /// taking a wider footprint than the badge already had.
+    func installCloudBadgePill() {
+        cloudBadgePill.backgroundColor = UIColor(white: 0.04, alpha: 0.5)
+        cloudBadgePill.layer.cornerRadius = 11
+        cloudBadgePill.layer.cornerCurve = .continuous
+        cloudBadgePill.layer.borderWidth = 1
+        cloudBadgePill.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        cloudBadgePill.isUserInteractionEnabled = false
+        cloudBadgePill.isAccessibilityElement = false
+        cloudBadgePill.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            cloudBadgePill.centerXAnchor.constraint(equalTo: cloudBadge.centerXAnchor),
+            cloudBadgePill.centerYAnchor.constraint(equalTo: cloudBadge.centerYAnchor),
+            cloudBadgePill.widthAnchor.constraint(equalTo: cloudBadge.widthAnchor, constant: 18),
+            cloudBadgePill.heightAnchor.constraint(equalTo: cloudBadge.heightAnchor, constant: 8),
+        ])
+    }
+
     func configureGearButton() {
         gearGlass.translatesAutoresizingMaskIntoConstraints = false
         if #available(iOS 26.0, *) {

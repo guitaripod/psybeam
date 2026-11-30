@@ -132,8 +132,10 @@ private final class TranscriptCell: UITableViewCell {
             ? UIColor(red: 0.34, green: 0.74, blue: 1.0, alpha: 1)
             : UIColor(red: 0.42, green: 1.0, blue: 0.72, alpha: 1)
         bar.backgroundColor = tint
-        captionLabel.text = turn.read
-        sourceLabel.text = turn.said == turn.read ? nil : turn.said
+        let readable = turn.speaker == .traveler ? turn.said : turn.read
+        let other = turn.speaker == .traveler ? turn.read : turn.said
+        captionLabel.text = readable
+        sourceLabel.text = other == readable ? nil : other
     }
 
     private func build() {

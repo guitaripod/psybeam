@@ -30,7 +30,7 @@ final class TalkButton: UIVisualEffectView {
         clipsToBounds = true
         layer.borderWidth = 2
         layer.borderColor = accent.withAlphaComponent(0.55).cgColor
-        contentView.backgroundColor = UIColor(white: 0.04, alpha: 0.32)
+        contentView.backgroundColor = UIColor(white: 0.04, alpha: 0.42)
 
         icon.image = UIImage(systemName: micSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold))
         icon.tintColor = accent

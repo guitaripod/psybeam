@@ -32,6 +32,7 @@ final class ConversationViewController: UIViewController {
         lessThanOrEqualTo: cloudBadge.topAnchor, constant: -12)
     let noticeButton = UIButton(type: .system)
     let cloudBadge = UILabel()
+    let cloudBadgePill = UIView()
     let gearGlass = UIVisualEffectView()
     let gearIcon = UIImageView()
     let languageBarHost = UIView()

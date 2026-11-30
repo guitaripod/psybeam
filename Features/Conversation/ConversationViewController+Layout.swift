@@ -44,6 +44,8 @@ extension ConversationViewController {
         convoRoot.addSubview(transcriptRail)
         [statusLabel, promptLabel, translatedLabel, sourceLabel, consentButton, micSettingsButton, noticeButton, coachLabel, buttonRow, gearGlass, languageBarHost, cloudBadge]
             .forEach { convoRoot.addSubview($0) }
+        convoRoot.insertSubview(cloudBadgePill, belowSubview: cloudBadge)
+        installCloudBadgePill()
         convoRoot.addLayoutGuide(captionColumn)
         convoRoot.addLayoutGuide(controlColumn)
 
