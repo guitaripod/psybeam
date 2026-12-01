@@ -2,12 +2,25 @@ import Combine
 import Foundation
 import UIKit
 import MidgarCore
+import MidgarUI
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private let credits = CreditsModel.live()
     private var creditsObservers: Set<AnyCancellable> = []
     private var didReportAdAttribution = false
+
+    /// The Duo reports its new geometry about a tenth of a second before the first layout at the
+    /// new size, and UIKit animates none of that move between displays. MidgarDisplayMove takes the
+    /// picture before the layout and dissolves it into the new one; a window whose size did not
+    /// change is left alone.
+    @available(iOS 26.0, *)
+    func windowScene(
+        _ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry
+    ) {
+        guard !windowScene.effectiveGeometry.isInteractivelyResizing else { return }
+        MidgarDisplayMove.perform(in: window)
+    }
 
     func scene(
         _ scene: UIScene,
