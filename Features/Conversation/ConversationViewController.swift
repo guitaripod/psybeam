@@ -603,6 +603,7 @@ final class ConversationViewController: UIViewController {
         "ja": "話してください", "ko": "말씀하세요", "zh": "请说话",
         "th": "พูดได้เลย", "vi": "Hãy nói", "pl": "Mów teraz",
         "sv": "Tala nu", "id": "Silakan bicara", "uk": "Говоріть",
-        "he": "דבר עכשיו", "fi": "Puhu nyt",
+        "he": "דבר עכשיו", "fi": "Puhu nyt", "da": "Tal nu",
+        "nb": "Snakk nå", "no": "Snakk nå", "nn": "Snakk no", "is": "Talaðu núna",
     ]
 }
