@@ -1,5 +1,6 @@
 import UIKit
 import MidgarCore
+import MidgarStage
 #if DEBUG
 import MidgarUI
 #endif
@@ -24,6 +25,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         PsybeamMidgar.configureLogging()
         _ = DatabaseManager.shared
         PsybeamMidgar.shared.start()
+        MidgarHeroRenderer.prepare()
         ReviewPrompt.beginSession()
         #if DEBUG
         MidgarFrameWatch.shared.startIfRequested()

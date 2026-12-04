@@ -13,7 +13,7 @@ struct CreditStoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            MidgarCreditStoreView(credits: source, shortfall: shortfall)
+            MidgarCreditStoreView(credits: source, shortfall: shortfall, stage: CreditStoreStage.stage)
                 .navigationTitle("Get Credits")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
