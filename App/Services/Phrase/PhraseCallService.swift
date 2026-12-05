@@ -24,7 +24,7 @@ actor PhraseCallService: RealtimeCallProviding {
     private let voice: PhraseVoice
 
     private var spec: TranslationSessionSpec?
-    private var transcriber: SpeechTranscriber?
+    private var spoken: String?
     private var analyzerFormat: AVAudioFormat?
     private var translation: TranslationSession?
     private var microphone: PhraseMicrophone?
@@ -54,7 +54,7 @@ actor PhraseCallService: RealtimeCallProviding {
         default: throw CallError.unsupportedLanguage
         }
         try Task.checkCancellation()
-        self.transcriber = transcriber
+        self.spoken = spoken
         self.analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
         self.translation = TranslationSession(installedSource: from, target: to)
         self.spec = spec
@@ -80,7 +80,7 @@ actor PhraseCallService: RealtimeCallProviding {
         heard?.cancel()
         heard = nil
         await voice.stop()
-        transcriber = nil
+        spoken = nil
         translation = nil
         spec = nil
         levelCont.yield(0)
@@ -88,10 +88,15 @@ actor PhraseCallService: RealtimeCallProviding {
     }
 
     /// Opens the microphone and starts recognizing. Each finished segment goes out as the source line as it is heard.
+    /// Every phrase gets its own transcriber: Speech traps when a module that served one analyzer is handed to another.
     private func startListening() async {
-        guard let spec, let transcriber, let analyzerFormat else { return }
+        guard let spec, let spoken, let analyzerFormat else { return }
         await voice.stop()
         stopListening()
+        guard let transcriber = await PhraseSupport.transcriber(for: spoken) else {
+            stateCont.yield(.failed(.unsupportedLanguage))
+            return
+        }
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let microphone = PhraseMicrophone()
@@ -110,6 +115,7 @@ actor PhraseCallService: RealtimeCallProviding {
         }
         self.analyzer = analyzer
         self.microphone = microphone
+        MidgarLog.info("phrase listening \(spoken)", category: .translate)
         self.input = continuation
         let transcripts = transcriptCont
         let side = spec.direction
@@ -146,6 +152,7 @@ actor PhraseCallService: RealtimeCallProviding {
         let said = (await heard?.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         heard = nil
         levelCont.yield(0)
+        MidgarLog.info("phrase heard \(said.count) characters", category: .translate)
         guard !said.isEmpty, thisTurn == turn else { return }
         do {
             let translated = try await translation.translate(said).targetText
