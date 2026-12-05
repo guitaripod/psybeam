@@ -169,17 +169,28 @@ extension ConversationViewController {
     }
 
     /// The honest-floor indicator for the bystander who can't consent to cloud
-    /// routing: a persistent, neutral (not blue/green) "cloud AI" mark. Never
-    /// claims on-device.
+    /// routing: a persistent, neutral (not blue/green) "cloud AI" mark while live
+    /// voice is on. It says "on this iPhone" only in Phrase mode, where nothing
+    /// leaves the device; where Phrase mode runs, a chevron shows it is a switch.
     func configureCloudBadge() {
+        let isPhrase = viewModel.mode == .phrase
+        let symbol = isPhrase ? "iphone" : "cloud.fill"
+        let label = isPhrase ? String(localized: "On this iPhone · Free") : String(localized: "Cloud AI")
         let attachment = NSTextAttachment()
-        attachment.image = UIImage(systemName: "cloud.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold))?
+        attachment.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold))?
             .withTintColor(UIColor.white.withAlphaComponent(0.7), renderingMode: .alwaysOriginal)
         let text = NSMutableAttributedString(attachment: attachment)
-        text.append(NSAttributedString(string: "  " + String(localized: "Cloud AI"), attributes: [
+        text.append(NSAttributedString(string: "  " + label, attributes: [
             .font: UIFont.systemFont(ofSize: 11, weight: .semibold),
             .foregroundColor: UIColor.white.withAlphaComponent(0.7),
         ]))
+        if viewModel.offersPhraseMode {
+            let chevron = NSTextAttachment()
+            chevron.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .bold))?
+                .withTintColor(UIColor.white.withAlphaComponent(0.55), renderingMode: .alwaysOriginal)
+            text.append(NSAttributedString(string: "  "))
+            text.append(NSAttributedString(attachment: chevron))
+        }
         cloudBadge.attributedText = text
         cloudBadge.textAlignment = .center
         cloudBadge.translatesAutoresizingMaskIntoConstraints = false
@@ -189,7 +200,7 @@ extension ConversationViewController {
         cloudBadge.layer.shadowOffset = .zero
         cloudBadge.layer.masksToBounds = false
         cloudBadge.isAccessibilityElement = true
-        cloudBadge.accessibilityLabel = String(localized: "Translated by cloud AI")
+        cloudBadge.accessibilityLabel = isPhrase ? String(localized: "Translated on this iPhone") : String(localized: "Translated by cloud AI")
     }
 
     /// The badge is the stranger's only sign that their words leave the phone,

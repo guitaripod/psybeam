@@ -15,9 +15,12 @@ extension ConversationViewController {
                 return
             }
             AppSettings.aiConsentGranted = true
+            self.consentDeclined = false
+            MidgarSignals.noteFeature("consent")
             self.dismiss(animated: true) { self.continueAfterConsent() }
         }
         consent.onDecline = { [weak self] in
+            self?.consentDeclined = true
             self?.dismiss(animated: true) { self?.refreshResting() }
         }
         presentSheet(consent) {
@@ -26,12 +29,15 @@ extension ConversationViewController {
         }
     }
 
+    /// The consent was asked by a hold, so the hold's next step follows at once: the microphone prompt when it has
+    /// not been answered, then the warm-up.
     func continueAfterConsent() {
+        if !sessionStarted { startSession() }
         refreshResting()
-        if firstRun.offersDestination {
-            presentDestinationPicker()
+        if AVAudioApplication.shared.recordPermission == .undetermined {
+            requestMicPermission()
         } else {
-            startSession()
+            warmUpIfMicGranted()
         }
     }
 
@@ -74,11 +80,7 @@ extension ConversationViewController {
     }
 
     func beginReplayedWalkthrough() {
-        if needsConsent {
-            presentConsent()
-        } else {
-            presentDestinationPicker()
-        }
+        presentDestinationPicker()
     }
 
     /// The screen takes the new pair now rather than on the view model's next
@@ -114,9 +116,11 @@ extension ConversationViewController {
         let showsRegionLine = features.showsRegionLine
         buttonRow.isHidden = !features.showsTalkButtons
         cloudBadge.isHidden = !features.showsTalkButtons
-        let showsMicSettings = !showsRegionLine && !needsConsent && micDenied
-        consentButton.isHidden = !needsConsent
-        consentButtonClearance.isActive = needsConsent
+        modeButton.isHidden = !features.showsTalkButtons || !viewModel.offersPhraseMode
+        let showsConsentRecovery = needsConsent && consentDeclined
+        let showsMicSettings = !showsRegionLine && !showsConsentRecovery && micDenied
+        consentButton.isHidden = !showsConsentRecovery
+        consentButtonClearance.isActive = showsConsentRecovery
         micSettingsButton.isHidden = !showsMicSettings
         micSettingsButtonClearance.isActive = showsMicSettings
         refreshCoach()
@@ -133,10 +137,12 @@ extension ConversationViewController {
             let explanation = String(localized: "Microphone access is off, so Psybeam can’t hear you. Turn it on in Settings to translate.")
             showResting(NSAttributedString(
                 string: explanation, attributes: restingAttributes(size: 28, alpha: 0.85, style: .title1, maximumScale: 1.15)))
-        } else if needsConsent {
+        } else if showsConsentRecovery {
             hasTranslation = false
             sourceLabel.text = ""
-            let explanation = String(localized: "Psybeam needs your OK to send speech to its cloud translator.")
+            let explanation = viewModel.offersPhraseMode
+                ? String(localized: "Live voice needs your OK to send speech to its cloud translator. Phrase mode, below, stays on this iPhone.")
+                : String(localized: "Psybeam needs your OK to send speech to its cloud translator.")
             showResting(NSAttributedString(
                 string: explanation, attributes: restingAttributes(size: 28, alpha: 0.85, style: .title1, maximumScale: 1.15)))
         } else if !hasTranslation {
@@ -158,7 +164,7 @@ extension ConversationViewController {
     /// while a released turn is still settling, so the button just let go of
     /// never breathes again for the moment before its turn completes.
     func refreshCoach() {
-        let idle = !needsConsent && heldSide == nil && pendingTurns.isEmpty && features.showsTalkButtons
+        let idle = !(needsConsent && consentDeclined) && heldSide == nil && pendingTurns.isEmpty && features.showsTalkButtons
         let beckoning = idle ? firstRun.beckoning : nil
         meButton.setBeckoning(beckoning == .traveler)
         themButton.setBeckoning(beckoning == .local)

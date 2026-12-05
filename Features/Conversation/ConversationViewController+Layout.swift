@@ -46,6 +46,7 @@ extension ConversationViewController {
             .forEach { convoRoot.addSubview($0) }
         convoRoot.insertSubview(cloudBadgePill, belowSubview: cloudBadge)
         installCloudBadgePill()
+        configureModeSwitch()
         convoRoot.addLayoutGuide(captionColumn)
         convoRoot.addLayoutGuide(controlColumn)
 

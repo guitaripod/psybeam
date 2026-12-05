@@ -18,8 +18,8 @@ extension SettingsViewController {
 
     private func wipeLocalData() {
         AppSettings.aiConsentGranted = false
-        AppSettings.pendingSessionId = nil
-        AppSettings.pendingReservedMinutes = 0
+        AppSettings.forgetAllPendingSessions()
+        AppSettings.talkCarrySeconds = 0
         try? DatabaseManager.shared.wipe()
         PsybeamMidgar.eraseLogFiles()
     }

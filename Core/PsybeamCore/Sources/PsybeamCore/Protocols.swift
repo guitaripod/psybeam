@@ -17,7 +17,9 @@ public protocol RealtimeCallProviding: Sendable {
 /// round-trip and returns the `ek_` plus the SDP URL for the direct exchange.
 public protocol TranslationProviding: Sendable {
     func requestSession(pair: LanguagePair, direction: Side) async throws -> SessionToken
-    func reportUsage(sessionId: String, secondsUsed: Int) async
+    /// Settles a session: the seconds the microphone was live, which are billed, and the seconds the connection stayed
+    /// open, which is what the provider bills Midgar.
+    func reportUsage(sessionId: String, secondsUsed: Int, connectedSeconds: Int) async
 }
 
 /// GPS-driven local-language suggestions. The pure resolution logic takes a

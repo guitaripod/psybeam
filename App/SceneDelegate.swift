@@ -1,3 +1,4 @@
+import PsybeamCore
 import Combine
 import Foundation
 import UIKit
@@ -107,11 +108,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let provider = CreditsTranslationProvider(client: AICreditsManager.shared.client, onSettled: { await credits.refresh() })
         let travelerCall = RealtimeCallService(translationProvider: provider)
         let localCall = RealtimeCallService(translationProvider: provider)
-        let viewModel = ConversationViewModel(travelerCall: travelerCall, localCall: localCall)
+        let phrase = Self.makePhraseCalls()
+        let viewModel = ConversationViewModel(
+            travelerCall: travelerCall, localCall: localCall, travelerPhrase: phrase?.traveler, localPhrase: phrase?.local)
         Task { await provider.settlePendingIfNeeded() }
         let conversation = ConversationViewController(viewModel: viewModel, credits: credits)
         let navigation = UINavigationController(rootViewController: conversation)
         navigation.setNavigationBarHidden(true, animated: false)
         return navigation
+    }
+
+    /// The on-device calls of Phrase mode, one per direction sharing one voice, on an iPhone that can run it.
+    private static func makePhraseCalls() -> (traveler: any RealtimeCallProviding, local: any RealtimeCallProviding)? {
+        guard #available(iOS 26.0, *), PhraseSupport.isAvailable else { return nil }
+        let voice = PhraseVoice()
+        return (PhraseCallService(voice: voice), PhraseCallService(voice: voice))
     }
 }

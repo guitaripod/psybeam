@@ -6,7 +6,7 @@ import Foundation
 /// outcome rather than a fixed delay.
 @MainActor
 final class Recorder<Value> {
-    private var values: [Value] = []
+    private(set) var values: [Value] = []
     private var cancellable: AnyCancellable?
 
     init(_ publisher: some Publisher<Value, Never>) {

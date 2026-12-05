@@ -38,7 +38,7 @@ extension ConversationViewController {
     /// The upfront state of the session: offline, out of minutes, or running
     /// low. Users with minutes and a connection see nothing at all.
     func refreshNotice() {
-        let notice = isDemo || !sessionStarted || !features.showsSessionNotice ? nil : SessionNotice.evaluate(
+        let notice = isDemo || !sessionStarted || !features.showsSessionNotice || !mode.showsSessionNotice ? nil : SessionNotice.evaluate(
             isOnline: isOnline, balance: knownBalance, lowThreshold: CreditsModel.lowBalanceThreshold)
         guard notice != shownNotice else { return }
         shownNotice = notice
@@ -47,7 +47,7 @@ extension ConversationViewController {
             configureNotice(notice)
         }
         UIView.animate(withDuration: 0.25) { self.noticeButton.alpha = notice == nil ? 0 : 1 }
-        noticeButton.isUserInteractionEnabled = notice?.offersStore ?? false
+        noticeButton.isUserInteractionEnabled = (notice?.offersStore ?? false) || (notice != nil && offersPhraseInstead(of: notice))
         if let text = noticeButton.accessibilityLabel, notice != nil {
             UIAccessibility.post(notification: .announcement, argument: text)
         }
@@ -55,8 +55,12 @@ extension ConversationViewController {
 
     func configureNotice(_ notice: SessionNotice) {
         let (text, symbol, tint): (String, String, UIColor) = switch notice {
+        case .offline where offersPhraseInstead(of: notice):
+            (String(localized: "No connection. Tap to use Phrase mode, which works offline."), "wifi.slash", amber)
         case .offline:
             (String(localized: "No connection. Translation needs the internet."), "wifi.slash", amber)
+        case .outOfMinutes where offersPhraseInstead(of: notice):
+            (String(localized: "You’re out of minutes. Tap to buy more or use free Phrase mode."), "hourglass", errorRed)
         case .outOfMinutes:
             (String(localized: "You’re out of minutes. Tap to buy more."), "hourglass", errorRed)
         case .lowMinutes(let minutes):
@@ -78,7 +82,33 @@ extension ConversationViewController {
         config.background.cornerRadius = 18
         noticeButton.configuration = config
         noticeButton.accessibilityLabel = text
-        noticeButton.accessibilityTraits = notice.offersStore ? .button : .staticText
+        let actionable = notice.offersStore || offersPhraseInstead(of: notice)
+        noticeButton.accessibilityTraits = actionable ? .button : .staticText
+        noticeButton.menu = noticeMenu(for: notice)
+        noticeButton.showsMenuAsPrimaryAction = noticeButton.menu != nil
+    }
+
+    /// Out of minutes or offline, Phrase mode still translates, so the notice offers it where this iPhone runs it.
+    func offersPhraseInstead(of notice: SessionNotice?) -> Bool {
+        guard viewModel.offersPhraseMode, let notice else { return false }
+        switch notice {
+        case .offline, .outOfMinutes: return true
+        case .lowMinutes: return false
+        }
+    }
+
+    /// The notice's choices when it offers Phrase mode: offline it switches at once; out of minutes it asks whether
+    /// to buy minutes or switch.
+    func noticeMenu(for notice: SessionNotice) -> UIMenu? {
+        guard offersPhraseInstead(of: notice) else { return nil }
+        let phrase = UIAction(title: String(localized: "Use free Phrase mode"), image: UIImage(systemName: "iphone")) { [weak self] _ in
+            self?.choose(.phrase)
+        }
+        guard case .outOfMinutes = notice else { return UIMenu(children: [phrase]) }
+        let buy = UIAction(title: String(localized: "Buy minutes"), image: UIImage(systemName: "cart")) { [weak self] _ in
+            self?.presentStoreIfPossible()
+        }
+        return UIMenu(children: [buy, phrase])
     }
 
     /// On a 402 from /start (out of credits) the leg surfaces `.quotaExhausted`; present the credit store so the user can

@@ -23,6 +23,9 @@ nonisolated enum AppSettings {
         static let aiConsentGranted = "psybeam.aiConsentGranted"
         static let pendingSessionId = "psybeam.pendingSessionId"
         static let pendingReservedMinutes = "psybeam.pendingReservedMinutes"
+        static let pendingSessions = "psybeam.pendingSessions"
+        static let talkCarrySeconds = "psybeam.talkCarrySeconds"
+        static let conversationMode = "psybeam.conversationMode"
         static let completedTurns = "psybeam.completedTurns"
         static let firstRunStage = "psybeam.firstRunStage"
     }
@@ -40,17 +43,49 @@ nonisolated enum AppSettings {
         set { defaults.set(newValue, forKey: Key.completedTurns) }
     }
 
-    /// A reserved realtime session that may not have been settled (e.g. the app
-    /// was killed mid-call). Settled on next launch so the unused reservation is
-    /// refunded. Cleared on a successful settle.
-    static var pendingSessionId: String? {
-        get { defaults.string(forKey: Key.pendingSessionId) }
-        set { defaults.set(newValue, forKey: Key.pendingSessionId) }
+    /// Realtime sessions mako opened that have not been settled yet, oldest first. A session is added when mako opens
+    /// it and removed once mako has settled it, so whatever is left at launch belongs to a run that ended mid-call. The
+    /// single id builds before 1.3.0 kept is read as part of the list.
+    static var pendingSessions: [String] {
+        var sessions = defaults.stringArray(forKey: Key.pendingSessions) ?? []
+        if let legacy = defaults.string(forKey: Key.pendingSessionId), !sessions.contains(legacy) {
+            sessions.insert(legacy, at: 0)
+        }
+        return sessions
     }
 
-    static var pendingReservedMinutes: Int {
-        get { defaults.integer(forKey: Key.pendingReservedMinutes) }
-        set { defaults.set(newValue, forKey: Key.pendingReservedMinutes) }
+    static func rememberPendingSession(_ sessionId: String) {
+        var sessions = pendingSessions
+        guard !sessions.contains(sessionId) else { return }
+        sessions.append(sessionId)
+        defaults.set(Array(sessions.suffix(32)), forKey: Key.pendingSessions)
+    }
+
+    static func forgetPendingSession(_ sessionId: String) {
+        defaults.set(pendingSessions.filter { $0 != sessionId }, forKey: Key.pendingSessions)
+        if defaults.string(forKey: Key.pendingSessionId) == sessionId {
+            defaults.removeObject(forKey: Key.pendingSessionId)
+            defaults.removeObject(forKey: Key.pendingReservedMinutes)
+        }
+    }
+
+    /// Clears every unsettled session, for an account that was deleted.
+    static func forgetAllPendingSessions() {
+        defaults.removeObject(forKey: Key.pendingSessions)
+        defaults.removeObject(forKey: Key.pendingSessionId)
+        defaults.removeObject(forKey: Key.pendingReservedMinutes)
+    }
+
+    /// Seconds talked that mako has not yet charged as a whole minute (D56), as mako last reported them.
+    static var talkCarrySeconds: Int {
+        get { defaults.integer(forKey: Key.talkCarrySeconds) }
+        set { defaults.set(newValue, forKey: Key.talkCarrySeconds) }
+    }
+
+    /// Live voice through the cloud, or free on-device Phrase mode (D56).
+    static var conversationMode: ConversationMode {
+        get { defaults.string(forKey: Key.conversationMode).flatMap(ConversationMode.init(rawValue:)) ?? .live }
+        set { defaults.set(newValue.rawValue, forKey: Key.conversationMode) }
     }
 
     static var appearance: AppearanceMode {

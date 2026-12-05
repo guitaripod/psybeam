@@ -16,7 +16,7 @@ struct ConversationCreditsTests {
             throw CancellationError()
         }
 
-        func reportUsage(sessionId: String, secondsUsed: Int) async {}
+        func reportUsage(sessionId: String, secondsUsed: Int, connectedSeconds: Int) async {}
     }
 
     private struct Screen {
@@ -30,7 +30,6 @@ struct ConversationCreditsTests {
             localCall: RealtimeCallService(translationProvider: NoSessions()))
         let conversation = ConversationViewController(viewModel: viewModel, credits: credits)
         conversation.loadViewIfNeeded()
-        conversation.needsConsentOnAppear = false
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = conversation

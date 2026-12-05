@@ -24,6 +24,7 @@ actor RealtimeCallService: RealtimeCallProviding {
     private var didActivateMic = false
     private var activeSeconds: TimeInterval = 0
     private var micActiveStart: Date?
+    private var connectedAt: Date?
     private var levelTask: Task<Void, Never>?
     private var interruptionTask: Task<Void, Never>?
 
@@ -85,6 +86,7 @@ actor RealtimeCallService: RealtimeCallProviding {
         didActivateMic = false
         activeSeconds = 0
         micActiveStart = nil
+        connectedAt = Date()
 
         do {
             try Task.checkCancellation()
@@ -124,7 +126,7 @@ actor RealtimeCallService: RealtimeCallProviding {
             try Task.checkCancellation()
         } catch {
             cleanupPeer()
-            await reportAndClear(seconds: 0)
+            await reportAndClear(seconds: 0, connected: connectedSeconds())
             throw error
         }
 
@@ -180,9 +182,10 @@ actor RealtimeCallService: RealtimeCallProviding {
 
     func hangUp() async {
         let seconds = elapsedSeconds()
+        let connected = connectedSeconds()
         cleanupPeer()
         levelCont.yield(0)
-        await reportAndClear(seconds: seconds)
+        await reportAndClear(seconds: seconds, connected: connected)
         stateCont.yield(.ended)
     }
 
@@ -198,18 +201,26 @@ actor RealtimeCallService: RealtimeCallProviding {
         coordinator = nil
     }
 
-    private func reportAndClear(seconds: Int) async {
-        if let currentSessionId {
-            await translationProvider.reportUsage(sessionId: currentSessionId, secondsUsed: seconds)
-        }
+    private func reportAndClear(seconds: Int, connected: Int) async {
+        let sessionId = currentSessionId
         currentSessionId = nil
         micActiveStart = nil
         activeSeconds = 0
+        connectedAt = nil
+        if let sessionId {
+            MidgarLog.info("session=\(sessionId) talked=\(seconds)s connected=\(connected)s", category: .session)
+            await translationProvider.reportUsage(sessionId: sessionId, secondsUsed: seconds, connectedSeconds: connected)
+        }
     }
 
-    /// Raw talk-time in seconds = the time the mic was actually live (hold-to-talk
-    /// windows), not idle warm-connection time. Reported unrounded so the billing
-    /// provider sums seconds across both legs and rounds to whole minutes once.
+    /// How long the provider connection has been open, from the mint to now: what the provider bills, talk or not.
+    private func connectedSeconds() -> Int {
+        guard let connectedAt else { return 0 }
+        return Int(Date().timeIntervalSince(connectedAt).rounded(.up))
+    }
+
+    /// Talk time in seconds: the time the mic was actually live (hold-to-talk windows), not idle connection time.
+    /// mako bills it by the second (Midgar D56).
     private func elapsedSeconds() -> Int {
         guard didActivateMic else { return 0 }
         var total = activeSeconds

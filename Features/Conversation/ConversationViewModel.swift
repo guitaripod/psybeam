@@ -10,6 +10,7 @@ final class ConversationViewModel {
     let languagePublisher = PassthroughSubject<LanguagePair, Never>()
     let activeSidePublisher = PassthroughSubject<Side?, Never>()
     let amplitudePublisher = PassthroughSubject<Float, Never>()
+    let modePublisher = PassthroughSubject<ConversationMode, Never>()
 
     private(set) var pair: LanguagePair
     private var languageLocked = false
@@ -21,19 +22,51 @@ final class ConversationViewModel {
     private var languageResolved = false
     private var warmUpFallback: Task<Void, Never>?
 
-    init(travelerCall: RealtimeCallService, localCall: RealtimeCallService) {
+    init(
+        travelerCall: any RealtimeCallProviding,
+        localCall: any RealtimeCallProviding,
+        travelerPhrase: (any RealtimeCallProviding)? = nil,
+        localPhrase: (any RealtimeCallProviding)? = nil
+    ) {
         let pair = LanguagePair(traveler: AppSettings.travelerLanguage, local: AppSettings.localLanguage)
         self.pair = pair
-        self.travelerLeg = TranslationLeg(call: travelerCall, speaker: .traveler, pair: pair)
-        self.localLeg = TranslationLeg(call: localCall, speaker: .local, pair: pair)
+        let mode = AppSettings.conversationMode
+        self.travelerLeg = TranslationLeg(call: travelerCall, phraseCall: travelerPhrase, speaker: .traveler, pair: pair, mode: mode)
+        self.localLeg = TranslationLeg(call: localCall, phraseCall: localPhrase, speaker: .local, pair: pair, mode: mode)
         wireAmplitude()
+        wireTurnTaking()
+    }
+
+    var mode: ConversationMode { travelerLeg.mode }
+
+    /// Whether this iPhone can run Phrase mode at all.
+    var offersPhraseMode: Bool { PhraseSupport.isAvailable }
+
+    func setMode(_ next: ConversationMode) {
+        let next = offersPhraseMode ? next : .live
+        guard next != mode else { return }
+        AppSettings.conversationMode = next
+        travelerLeg.setMode(next)
+        localLeg.setMode(next)
+        activeSide = nil
+        activeSidePublisher.send(nil)
+        modePublisher.send(next)
+        if warmedUp { travelerLeg.warmUp() }
+    }
+
+    /// A touch anywhere on the screen means someone is about to talk: the leg most likely needed next connects if it
+    /// hung up while idle.
+    func nudge() {
+        guard warmedUp else { return }
+        travelerLeg.warmUp()
     }
 
     func start() {
         languagePublisher.send(pair)
     }
 
-    /// Warm-connect both legs so the first hold-to-talk is instant. When GPS
+    /// Warm-connect your leg so the first hold-to-talk is instant; theirs connects once your turn ends, when their
+    /// answer is coming (Midgar D56: an open connection is billed whether anyone talks). When GPS
     /// auto-detect is on, the local language is about to change from the stored
     /// value to the detected one; connecting now would mint a session in the
     /// wrong language and tear it straight down on the GPS result — wasting a
@@ -69,7 +102,16 @@ final class ConversationViewModel {
         warmUpFallback?.cancel()
         warmUpFallback = nil
         travelerLeg.warmUp()
-        localLeg.warmUp()
+    }
+
+    /// The side that answers is warmed as the other one finishes, so the reply starts without a wait.
+    private func wireTurnTaking() {
+        travelerLeg.finishedPublisher
+            .sink { [weak self] in self?.localLeg.warmUp() }
+            .store(in: &cancellables)
+        localLeg.finishedPublisher
+            .sink { [weak self] in self?.travelerLeg.warmUp() }
+            .store(in: &cancellables)
     }
 
     func end() {

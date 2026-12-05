@@ -33,6 +33,9 @@ final class ConversationViewController: UIViewController {
     let noticeButton = UIButton(type: .system)
     let cloudBadge = UILabel()
     let cloudBadgePill = UIView()
+    let modeButton = UIButton(type: .system)
+    var consentDeclined = false
+    var exchangeSides: Set<Side> = []
     let gearGlass = UIVisualEffectView()
     let gearIcon = UIImageView()
     let languageBarHost = UIView()
@@ -85,7 +88,6 @@ final class ConversationViewController: UIViewController {
     var turnProducedText = false
     var heldSide: Side?
     var pendingTurns: Set<Side> = []
-    var needsConsentOnAppear = false
     var needsDestinationOnAppear = false
     var sessionStarted = false
     var micDenied = false
@@ -116,10 +118,7 @@ final class ConversationViewController: UIViewController {
         MidgarSignals.noteScreen("conversation")
         applyMaxBrightness()
         primeHaptics()
-        if needsConsentOnAppear {
-            needsConsentOnAppear = false
-            presentConsent()
-        } else if needsDestinationOnAppear {
+        if needsDestinationOnAppear {
             needsDestinationOnAppear = false
             presentDestinationPicker()
         }
@@ -171,11 +170,7 @@ final class ConversationViewController: UIViewController {
         if applyPreviewIfNeeded() { return }
         convoRoot.alpha = 1
         updateLanguages(viewModel.pair)
-        if !features.offersOnboarding {
-            startSession()
-        } else if !AppSettings.aiConsentGranted {
-            needsConsentOnAppear = true
-        } else if firstRun.offersDestination {
+        if features.offersOnboarding, firstRun.offersDestination {
             needsDestinationOnAppear = true
         } else {
             startSession()
@@ -190,8 +185,11 @@ final class ConversationViewController: UIViewController {
         #endif
     }
 
+    /// Live voice sends speech to the cloud, so it needs the consent first (App Review 5.1.2(i)); Phrase mode never
+    /// does. The consent is asked by the first hold, not before anything else, so a new person sees what the app does
+    /// before being asked for anything.
     var needsConsent: Bool {
-        !AppSettings.aiConsentGranted && !isDemo && features.offersOnboarding
+        !AppSettings.aiConsentGranted && !isDemo && features.offersOnboarding && viewModel.mode.needsCloudConsent
     }
 
     func bind() {
@@ -238,7 +236,7 @@ final class ConversationViewController: UIViewController {
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in
-                self?.viewModel.end()
+                self?.endSessionInBackground()
                 self?.abandonPendingTurns()
                 self?.restoreBrightness()
                 self?.visualizer.setPaused(true)
@@ -305,6 +303,10 @@ final class ConversationViewController: UIViewController {
         case .offline:
             visualizer.apply(.error)
             setStatus(String(localized: "NO CONNECTION"), color: errorRed)
+        case .languagesMissing:
+            visualizer.apply(.idle)
+            setStatus("", color: .clear)
+            presentPhraseDownload(switchingMode: false)
         case .permissionDenied:
             visualizer.apply(.error)
             micDenied = true
@@ -393,8 +395,25 @@ final class ConversationViewController: UIViewController {
     /// waits until the permission is granted, whether that is already so or
     /// the user's first hold has just granted it.
     func warmUpIfMicGranted() {
-        guard features.startsSessions, AVAudioApplication.shared.recordPermission == .granted else { return }
+        guard features.startsSessions, AVAudioApplication.shared.recordPermission == .granted, !needsConsent,
+              mode == .phrase || AppSettings.aiConsentGranted || isDemo else { return }
         viewModel.warmUp()
+    }
+
+    /// Hangs both legs up as the app leaves the screen. The settles go out over the network, so the app asks for a
+    /// little background time to send them instead of leaving each reservation to the next launch.
+    func endSessionInBackground() {
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "psybeam.settle") {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        viewModel.end()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            guard task != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -409,7 +428,7 @@ final class ConversationViewController: UIViewController {
     /// the microphone denied shows how to fix it; none of them lights the
     /// button, since nothing is listening.
     func pressBegan(_ speaker: Side) -> Bool {
-        guard AppSettings.aiConsentGranted else {
+        guard !needsConsent else {
             presentConsent()
             return false
         }
@@ -470,7 +489,7 @@ final class ConversationViewController: UIViewController {
     func onTurnFinished(_ speaker: Side) {
         notify.notificationOccurred(.success)
         notify.prepare()
-        if !isDemo { ReviewPrompt.recordSuccess(in: view.window?.windowScene) }
+        if !isDemo { noteFinishedTurn(by: speaker) }
         recordTurn(speaker)
         pendingTurns.remove(speaker)
         let before = firstRun
@@ -587,7 +606,18 @@ final class ConversationViewController: UIViewController {
     /// Opens the consent sheet while consent is missing; otherwise taps are
     /// inert, so this never competes with the hold-to-talk buttons.
     @objc func handleScreenTap() {
-        if needsConsent { presentConsent() }
+        if needsConsent, consentDeclined {
+            presentConsent()
+        } else {
+            viewModel.nudge()
+        }
+    }
+
+    /// Counts the turn for Lifestream and for the rating prompt, which waits for a real exchange: a turn each way.
+    func noteFinishedTurn(by speaker: Side) {
+        MidgarSignals.noteFeature(mode == .phrase ? "phrase_turn" : "live_turn")
+        exchangeSides.insert(speaker)
+        ReviewPrompt.recordTurn(in: view.window?.windowScene, completesExchange: exchangeSides.count == 2)
     }
 
     static func speakPrompt(for code: String) -> String {

@@ -15,6 +15,7 @@ public enum TranslationState: Sendable, Equatable {
     case unavailableInRegion
     case permissionDenied(Permission)
     case offline
+    case languagesMissing
     case error(TranslationError)
 }
 
@@ -33,6 +34,7 @@ public extension TranslationState {
         case .server(let message): .error(.server(message))
         case .network: isOnline ? .error(.network) : .offline
         case .cancelled: nil
+        case .languagesMissing: .languagesMissing
         }
     }
 }

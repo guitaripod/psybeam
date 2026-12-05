@@ -7,6 +7,11 @@ import MidgarCore
 /// session whose output language is the *other* side's, and the streamed
 /// translation that the listener reads. Both legs share the mic (only the
 /// holding leg is unmuted), so the two halves stay turn-gated.
+///
+/// The provider bills a live session for as long as it is open, so a leg holds
+/// its connection only while the conversation is going: it hangs up once
+/// `idleHangUp` passes without a hold, and the next hold or warm-up connects it
+/// again (Midgar D56). In Phrase mode the leg drives the on-device call instead.
 @MainActor
 final class TranslationLeg {
     let statePublisher = PassthroughSubject<TranslationState, Never>()
@@ -18,8 +23,12 @@ final class TranslationLeg {
     let speaker: Side
     var pair: LanguagePair
 
-    private let call: any RealtimeCallProviding
+    private let liveCall: any RealtimeCallProviding
+    private let phraseCall: (any RealtimeCallProviding)?
+    private(set) var mode: ConversationMode
     private let settleInterval: Duration
+    private let idleHangUp: Duration
+    private var idleTask: Task<Void, Never>?
     private var connected = false
     private var holding = false
     private var holdGeneration = 0
@@ -34,21 +43,84 @@ final class TranslationLeg {
 
     init(
         call: any RealtimeCallProviding,
+        phraseCall: (any RealtimeCallProviding)? = nil,
         speaker: Side,
         pair: LanguagePair,
-        settleInterval: Duration = .milliseconds(1200)
+        mode: ConversationMode = .live,
+        settleInterval: Duration = .milliseconds(1200),
+        idleHangUp: Duration = .seconds(30)
     ) {
-        self.call = call
+        self.liveCall = call
+        self.phraseCall = phraseCall
         self.speaker = speaker
         self.pair = pair
+        self.mode = phraseCall == nil ? .live : mode
         self.settleInterval = settleInterval
-        observe()
+        self.idleHangUp = idleHangUp
+        observe(liveCall, as: .live)
+        if let phraseCall { observe(phraseCall, as: .phrase) }
     }
 
     var isHolding: Bool { holding }
 
+    /// Whether the leg holds an open connection or is opening one.
+    var isConnectedOrConnecting: Bool { connected || connectTask != nil }
+
+    private var call: any RealtimeCallProviding {
+        mode == .phrase ? (phraseCall ?? liveCall) : liveCall
+    }
+
+    /// Connects ahead of a hold so it starts at once, and hangs up again if no hold follows within `idleHangUp`.
     func warmUp() {
-        Task { _ = await ensureConnected() }
+        Task {
+            guard await ensureConnected() == nil else { return }
+            armIdleHangUp()
+        }
+    }
+
+    /// Switches between live voice and Phrase mode. The connection of the mode being left is hung up; the new mode
+    /// connects on the next warm-up or hold.
+    func setMode(_ next: ConversationMode) {
+        let next = phraseCall == nil ? .live : next
+        guard next != mode else { return }
+        let leaving = call
+        let wasActive = isConnectedOrConnecting
+        connectTask?.cancel()
+        connectTask = nil
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        idleTask?.cancel()
+        idleTask = nil
+        connected = false
+        holding = false
+        mode = next
+        statePublisher.send(.idle)
+        if wasActive { Task { await leaving.hangUp() } }
+    }
+
+    /// After a hold ends or a warm-up connects, the open connection waits `idleHangUp` for the next hold.
+    private func armIdleHangUp() {
+        idleTask?.cancel()
+        let wait = idleHangUp
+        idleTask = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self else { return }
+            self.hangUpIdle()
+        }
+    }
+
+    /// Ends an open connection nobody is using. The caption on screen stays; the next hold connects again.
+    private func hangUpIdle() {
+        idleTask = nil
+        guard !holding, isConnectedOrConnecting else { return }
+        MidgarLog.info("leg(\(speaker)) idle, hanging up", category: .session)
+        connectTask?.cancel()
+        connectTask = nil
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        connected = false
+        let call = call
+        Task { await call.hangUp() }
     }
 
     /// Emit `.listening` only once the mic is genuinely live (`setMicActive`
@@ -61,6 +133,8 @@ final class TranslationLeg {
         turn &+= 1
         let gen = holdGeneration
         holding = true
+        idleTask?.cancel()
+        idleTask = nil
         settleTask?.cancel()
         text = ""
         source = ""
@@ -96,6 +170,8 @@ final class TranslationLeg {
         armingTask?.cancel()
         statePublisher.send(.idle)
         scheduleSettle()
+        armIdleHangUp()
+        let call = call
         Task { await call.setMicActive(false) }
     }
 
@@ -131,7 +207,10 @@ final class TranslationLeg {
         settleTask?.cancel()
         reconnectTimer?.cancel()
         reconnectTimer = nil
+        idleTask?.cancel()
+        idleTask = nil
         connected = false
+        let call = call
         Task { await call.hangUp() }
     }
 
@@ -175,13 +254,20 @@ final class TranslationLeg {
         return .cancelled
     }
 
-    private func observe() {
-        let states = call.states
-        let transcripts = call.transcripts
-        let levels = call.levels
-        Task { [weak self] in for await state in states { self?.handle(callState: state) } }
-        Task { [weak self] in for await delta in transcripts { self?.handle(delta: delta) } }
-        Task { [weak self] in for await level in levels { self?.amplitudePublisher.send(level) } }
+    /// Follows one call's streams. Only the call of the current mode is heard; the other one is only ever ending.
+    private func observe(_ source: any RealtimeCallProviding, as kind: ConversationMode) {
+        let states = source.states
+        let transcripts = source.transcripts
+        let levels = source.levels
+        Task { [weak self] in
+            for await state in states where self?.mode == kind { self?.handle(callState: state) }
+        }
+        Task { [weak self] in
+            for await delta in transcripts where self?.mode == kind { self?.handle(delta: delta) }
+        }
+        Task { [weak self] in
+            for await level in levels where self?.mode == kind { self?.amplitudePublisher.send(level) }
+        }
     }
 
     private func handle(callState: CallState) {

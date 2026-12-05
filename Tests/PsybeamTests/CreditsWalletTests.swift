@@ -20,7 +20,8 @@ extension GatewayBacked {
 
         private struct SettleBody: Decodable {
             let session_id: String
-            let minutes_used: Int
+            let seconds_used: Int
+            let connected_seconds: Int
         }
 
         private func makeCredits(
@@ -119,14 +120,15 @@ extension GatewayBacked {
                 gateway: stubGateway(),
                 onSettled: { settled.increment() })
 
-            await provider.reportUsage(sessionId: "rt_1", secondsUsed: 61)
+            await provider.reportUsage(sessionId: "rt_1", secondsUsed: 61, connectedSeconds: 94)
 
             let posts = GatewayStub.requests(method: "POST", pathSuffix: "/v1/run/realtime.translate/settle")
             let request = try #require(posts.first)
             let body = try JSONDecoder().decode(SettleBody.self, from: request.body)
             #expect(posts.count == 1)
             #expect(body.session_id == "rt_1")
-            #expect(body.minutes_used == 2)
+            #expect(body.seconds_used == 61)
+            #expect(body.connected_seconds == 94)
             #expect(request.header("Authorization") == "Bearer legacy-key")
             #expect(settled.value == 1)
         }
@@ -140,10 +142,26 @@ extension GatewayBacked {
                 gateway: stubGateway(),
                 onSettled: { settled.increment() })
 
-            await provider.reportUsage(sessionId: "rt_2", secondsUsed: 30)
+            await provider.reportUsage(sessionId: "rt_2", secondsUsed: 30, connectedSeconds: 30)
 
             #expect(GatewayStub.requests(method: "POST", pathSuffix: "/v1/run/realtime.translate/settle").count == 1)
             #expect(settled.value == 0)
+        }
+
+        @Test func aSessionLeftOpenByAnEarlierRunIsSettledAsUntalked() async throws {
+            GatewayStub.reset()
+            AppSettings.forgetAllPendingSessions()
+            AppSettings.rememberPendingSession("rt_dead_1")
+            AppSettings.rememberPendingSession("rt_dead_2")
+            let provider = CreditsTranslationProvider(apiKey: { "legacy-key" }, gateway: stubGateway())
+
+            await provider.settlePendingIfNeeded()
+
+            let posts = GatewayStub.requests(method: "POST", pathSuffix: "/v1/run/realtime.translate/settle")
+            let bodies = try posts.map { try JSONDecoder().decode(SettleBody.self, from: $0.body) }
+            #expect(bodies.map(\.session_id) == ["rt_dead_1", "rt_dead_2"])
+            #expect(bodies.allSatisfy { $0.seconds_used == 0 && $0.connected_seconds == 0 })
+            #expect(AppSettings.pendingSessions.isEmpty)
         }
 
         private func stubGateway() -> MakoGateway {

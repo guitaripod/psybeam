@@ -10,7 +10,9 @@ import UIKit
 /// and only while nothing else is covering the screen.
 ///
 /// A turn only counts when a leg produced final, non-empty text, so a failed or silent hold never advances it. The
-/// prompt never fires before the second such turn: by then the app has done its job twice.
+/// positive moment is a real exchange, a finished turn each way in one conversation, and it counts from the first
+/// day: Psybeam is used in bursts on a trip, so the shared floors of three days and five sessions would leave most
+/// people unasked (Midgar D56).
 @MainActor
 enum ReviewPrompt {
     nonisolated static let firstAskThreshold = 2
@@ -23,7 +25,7 @@ enum ReviewPrompt {
     nonisolated static let policy: MidgarReviewPolicy = {
         let storage = MidgarReviewFileStorage(appID: PsybeamMidgar.appID)
         LegacyReviewState.migrate(from: .standard, into: storage)
-        return MidgarReviewPolicy(storage: storage)
+        return MidgarReviewPolicy(storage: storage, floors: MidgarReviewFloors(daysSinceFirstLaunch: 0, sessions: 0))
     }()
 
     /// Counts one session. Call it once per launch.
@@ -36,10 +38,11 @@ enum ReviewPrompt {
         policy.notePurchaseFailure()
     }
 
-    /// Call when a translation turn finishes with text.
-    static func recordSuccess(in scene: UIWindowScene?) {
+    /// Call when a translation turn finishes with text; `completesExchange` says both sides have now had one.
+    static func recordTurn(in scene: UIWindowScene?, completesExchange: Bool) {
         let successCount = AppSettings.completedTurns + 1
         AppSettings.completedTurns = successCount
+        guard completesExchange else { return }
 
         let due = policy.noteSuccess()
         guard due, successCount >= firstAskThreshold else {

@@ -13,7 +13,7 @@ struct LanguagePersistenceTests {
             throw CancellationError()
         }
 
-        func reportUsage(sessionId: String, secondsUsed: Int) async {}
+        func reportUsage(sessionId: String, secondsUsed: Int, connectedSeconds: Int) async {}
     }
 
     /// Runs `body` against the given stored languages, then puts back whatever

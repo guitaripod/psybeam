@@ -3,25 +3,19 @@ import PsybeamCore
 import AICreditsCore
 import MidgarCore
 
-/// `TranslationProviding` backed by mako behind the gateway, and the billing
-/// coordinator for the conversation. Each direction runs its own WebRTC leg with
-/// its own session and `ek_`, but talk-time is summed across both legs and
-/// rounded to whole minutes exactly ONCE: every `/settle` charges only the
-/// increase in `ceil(totalSeconds / 60)` since the last settle, so a two-way
-/// exchange is billed by real elapsed talk-time instead of per-leg rounded-up
-/// (which over-charged whenever both sides spoke for sub-minute turns). An actor
-/// because the two legs report concurrently into the shared running total.
+/// `TranslationProviding` backed by mako behind the gateway. Each direction runs its own WebRTC leg with its own
+/// session and `ek_`; each settle reports the seconds that leg's microphone was live, which mako bills by the second
+/// (Midgar D56), and the seconds its connection stayed open, which mako counts as Midgar's cost. An actor because the
+/// two legs report concurrently.
 ///
-/// A settle mako accepted changes the balance (the unused reservation comes back), so `onSettled` runs after each one
-/// and the app reads the balance again.
+/// Every session mako opened is remembered until it settles, so a session the app could not settle (killed, or
+/// suspended in the background before the settle went out) is settled on the next launch and its reservation comes
+/// back. A settle mako accepted changes the balance, so `onSettled` runs after each one and the app reads it again.
 actor CreditsTranslationProvider: TranslationProviding {
     private let apiKeyProvider: @Sendable () async throws -> String
     private let gateway: MakoGateway
     private let onSettled: @Sendable () async -> Void
-
-    private var openSessions = 0
-    private var conversationSeconds = 0
-    private var billedMinutes = 0
+    private var openSessions: Set<String> = []
 
     /// - Parameters:
     ///   - client: The AICredits client whose account's api key authorizes the calls.
@@ -57,9 +51,9 @@ actor CreditsTranslationProvider: TranslationProviding {
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             let r = try decoder.decode(StartResponse.self, from: reply.data)
-            registerStart()
-            AppSettings.pendingSessionId = r.sessionId
-            AppSettings.pendingReservedMinutes = r.reservedMinutes
+            openSessions.insert(r.sessionId)
+            AppSettings.rememberPendingSession(r.sessionId)
+            if let carry = r.carrySeconds { AppSettings.talkCarrySeconds = carry }
             return SessionToken(
                 provider: "openai",
                 ephemeralToken: r.clientSecret,
@@ -84,60 +78,39 @@ actor CreditsTranslationProvider: TranslationProviding {
         }
     }
 
-    func reportUsage(sessionId: String, secondsUsed: Int) async {
-        let minutes = accrue(seconds: secondsUsed)
-        await settle(sessionId: sessionId, minutes: minutes)
+    func reportUsage(sessionId: String, secondsUsed: Int, connectedSeconds: Int) async {
+        openSessions.remove(sessionId)
+        await settle(sessionId: sessionId, seconds: secondsUsed, connected: connectedSeconds)
     }
 
-    /// Settles a session that was reserved but never settled (app killed
-    /// mid-call), charging the reserved minutes so the worker refunds whatever is
-    /// unused. Bypasses the live talk-time total — it recovers a prior run. Where
-    /// Midgar refuses model calls it waits for a launch that can reach them.
+    /// Settles every session a previous run opened and never settled, as talked for nothing: what was said before the
+    /// app died is unknown, so it is not charged, and the reservation comes back. Where Midgar refuses model calls it
+    /// waits for a launch that can reach them.
     func settlePendingIfNeeded() async {
-        guard MidgarModelRegion.shared.modelsAvailable, let sessionId = AppSettings.pendingSessionId else { return }
-        await settle(sessionId: sessionId, minutes: AppSettings.pendingReservedMinutes)
-    }
-
-    /// Resets the per-conversation talk-time totals when the first leg of a new
-    /// conversation starts (no sessions currently open).
-    private func registerStart() {
-        if openSessions == 0 {
-            conversationSeconds = 0
-            billedMinutes = 0
+        guard MidgarModelRegion.shared.modelsAvailable else { return }
+        for sessionId in AppSettings.pendingSessions where !openSessions.contains(sessionId) {
+            await settle(sessionId: sessionId, seconds: 0, connected: 0)
         }
-        openSessions += 1
     }
 
-    /// Folds a leg's raw talk-time into the conversation total and returns the
-    /// whole-minute delta to charge for it — the increase in `ceil(total / 60)`
-    /// since the last settle. Summed across legs this is one rounding of the real
-    /// elapsed talk-time, never per-leg over-rounding.
-    private func accrue(seconds: Int) -> Int {
-        conversationSeconds += max(0, seconds)
-        let newBilled = conversationSeconds > 0
-            ? Int((Double(conversationSeconds) / 60.0).rounded(.up))
-            : 0
-        let delta = max(0, newBilled - billedMinutes)
-        billedMinutes = newBilled
-        openSessions = max(0, openSessions - 1)
-        return delta
-    }
-
-    private func settle(sessionId: String, minutes: Int) async {
+    private func settle(sessionId: String, seconds: Int, connected: Int) async {
         guard let apiKey = try? await apiKey() else { return }
         let result = try? await post(
             "v1/run/realtime.translate/settle", apiKey: apiKey,
-            body: ["session_id": .string(sessionId), "minutes_used": .int(minutes)])
-        guard result?.status == 200 else { return }
-        if AppSettings.pendingSessionId == sessionId {
-            clearPending()
+            body: [
+                "session_id": .string(sessionId),
+                "seconds_used": .int(max(0, seconds)),
+                "connected_seconds": .int(max(0, connected)),
+            ])
+        guard let result, result.status == 200 || result.status == 404 else { return }
+        AppSettings.forgetPendingSession(sessionId)
+        guard result.status == 200 else { return }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        if let carry = (try? decoder.decode(SettleResponse.self, from: result.data))?.carrySeconds {
+            AppSettings.talkCarrySeconds = carry
         }
         await onSettled()
-    }
-
-    private func clearPending() {
-        AppSettings.pendingSessionId = nil
-        AppSettings.pendingReservedMinutes = 0
     }
 
     private func apiKey() async throws -> String {
@@ -181,5 +154,10 @@ actor CreditsTranslationProvider: TranslationProviding {
         let reservedMinutes: Int
         let rateCredits: Int
         let balance: Int
+        let carrySeconds: Int?
+    }
+
+    private struct SettleResponse: Decodable {
+        let carrySeconds: Int?
     }
 }

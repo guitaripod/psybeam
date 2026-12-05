@@ -132,8 +132,31 @@ extension ConversationViewController: DemoStage {
         if LaunchOverrides.current.locationOffer {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.presentLocationOffer() }
         }
+        runDebugDeviceCheck(LaunchOverrides.current)
         guard let side = LaunchOverrides.current.press else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in _ = self?.pressBegan(side) }
+    }
+
+    /// The hands-free device check: logs Phrase readiness for the asked pairs, switches mode, then holds each button
+    /// in turn, so a run can be read back from the log with speech playing near the device.
+    func runDebugDeviceCheck(_ overrides: LaunchOverrides) {
+        Task {
+            for pair in overrides.phrasePairs {
+                let readiness = await PhraseSupport.readiness(of: pair)
+                MidgarLog.info("debug phrase readiness \(pair.traveler)↔\(pair.local): \(readiness)", category: .translate)
+            }
+            if let mode = overrides.mode {
+                viewModel.setMode(mode)
+                MidgarLog.info("debug mode \(mode.rawValue), phrase available \(viewModel.offersPhraseMode)", category: .ui)
+            }
+            for (side, seconds) in overrides.holds {
+                try? await Task.sleep(for: .seconds(8))
+                MidgarLog.info("debug hold \(side) for \(seconds)s", category: .ui)
+                guard pressBegan(side) else { continue }
+                try? await Task.sleep(for: .seconds(seconds))
+                pressEnded(side)
+            }
+        }
     }
 
     func startDemoScriptIfNeeded() {

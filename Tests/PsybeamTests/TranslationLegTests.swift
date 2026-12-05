@@ -9,14 +9,85 @@ struct TranslationLegTests {
     private func makeLeg(
         _ mock: MockCall,
         speaker: Side = .traveler,
-        settleInterval: Duration = .milliseconds(120)
+        settleInterval: Duration = .milliseconds(120),
+        phrase: MockCall? = nil,
+        idleHangUp: Duration = .seconds(30)
     ) -> TranslationLeg {
         TranslationLeg(
             call: mock,
+            phraseCall: phrase,
             speaker: speaker,
             pair: LanguagePair(traveler: "en", local: "es"),
-            settleInterval: settleInterval
+            settleInterval: settleInterval,
+            idleHangUp: idleHangUp
         )
+    }
+
+    /// Waits up to two seconds for a condition the leg reaches on its own.
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
+    }
+
+    @Test("A warm leg that nobody holds hangs up after the idle wait")
+    func idleWarmLegHangsUp() async {
+        let mock = MockCall()
+        let leg = makeLeg(mock, idleHangUp: .milliseconds(150))
+        leg.warmUp()
+        #expect(await eventually { mock.connectCount == 1 })
+        #expect(await eventually { mock.hangUpCount == 1 })
+        #expect(!leg.isConnectedOrConnecting)
+    }
+
+    @Test("A hold keeps the leg connected and the wait starts again from its release")
+    func holdDefersIdleHangUp() async {
+        let mock = MockCall()
+        let leg = makeLeg(mock, idleHangUp: .milliseconds(200))
+        leg.warmUp()
+        #expect(await eventually { mock.connectCount == 1 })
+        leg.holdDown()
+        try? await Task.sleep(for: .milliseconds(350))
+        #expect(mock.hangUpCount == 0)
+        leg.holdUp()
+        #expect(await eventually { mock.hangUpCount == 1 })
+    }
+
+    @Test("A hold after an idle hang-up connects again")
+    func holdAfterIdleReconnects() async {
+        let mock = MockCall()
+        let leg = makeLeg(mock, idleHangUp: .milliseconds(100))
+        leg.warmUp()
+        #expect(await eventually { mock.hangUpCount == 1 })
+        let states = Recorder(leg.statePublisher)
+        leg.holdDown()
+        #expect(await states.waitFor { if case .listening = $0 { return true }; return false })
+        #expect(mock.connectCount == 2)
+    }
+
+    @Test("Phrase mode drives the on-device call and ignores the live one")
+    func phraseModeSwitchesCalls() async {
+        let live = MockCall()
+        let phrase = MockCall()
+        let leg = makeLeg(live, phrase: phrase)
+        let text = Recorder(leg.textPublisher)
+        leg.setMode(.phrase)
+        leg.holdDown()
+        #expect(await eventually { phrase.micActive })
+        #expect(live.connectCount == 0)
+        live.emit(TranscriptDelta(side: .local, text: "hola", isFinal: false))
+        phrase.emit(TranscriptDelta(side: .local, text: "buenos días", isFinal: true))
+        #expect(await text.waitFor { $0 == "buenos días" })
+        #expect(!text.values.contains("hola"))
+    }
+
+    @Test("Without an on-device call the leg stays live")
+    func noPhraseCallStaysLive() {
+        let leg = makeLeg(MockCall())
+        leg.setMode(.phrase)
+        #expect(leg.mode == .live)
     }
 
     @Test("A successful hold arms the mic and reaches listening")

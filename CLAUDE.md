@@ -37,7 +37,8 @@ scripts/ios-test.sh      # PsybeamCore (SPM) + hosted iOS TranslationLeg tests o
 - Transport: `gpt-realtime-translate` over WebRTC with a mako-minted ephemeral token, namespace `/v1/realtime/translations` (the general `/v1/realtime` path 404s). WebRTC owns the `AVAudioSession`: no hand-built `AVAudioEngine`; route the speaker with `.defaultToSpeaker`, never `overrideOutputAudioPort`.
 - There is no closing `.done`/`.completed` event: a turn ends by caption quiescence (`TranslationLeg.scheduleSettle()`); never assume `isFinal` arrives. Input transcripts need `audio.input.transcription.model` set by the mint.
 - Privacy: `Resources/PrivacyInfo.xcprivacy`, `store/privacy-label.md` and `web/midgarcorp/src/content/legal/psybeam/privacy.html` move together (policy URL `https://midgarcorp.cc/legal/psybeam/privacy`).
-- App Review: 4.3 (translation spam), 5.1.2(i) (pre-audio third-party-AI consent, revocable), 3.1.2. Keep the visible cloud AI indicator; never claim "on-device" for the live path.
+- App Review: 4.3 (translation spam), 5.1.2(i) (pre-audio third-party-AI consent, revocable, asked at the first live hold), 3.1.2. Keep the visible cloud AI indicator; never claim "on-device" for the live path.
+- Two modes (D56): live voice (cloud, billed by the second, idle legs hang up after 30 s) and Phrase mode (iOS 26+, Apple's on-device speech and translation, free, no consent). Detail in `docs/agent-notes.md` under Cost and billing and Phrase mode.
 - Product stance: handset single-operator mode, not table mode, so do not rebuild it. Side colors: blue is the traveler, green the local. Your speech rotates 180 degrees to face them, their reply stays upright, the source line is never rotated.
 
 ## Conventions
