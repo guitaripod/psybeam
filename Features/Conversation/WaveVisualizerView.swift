@@ -23,7 +23,7 @@ struct WaveStyle: Equatable {
         accent: [0.32, 0.45, 0.95, 1], baseAmplitude: 0.12
     )
     static let listening = WaveStyle(
-        colorA: [0.02, 0.09, 0.24, 1], colorB: [0.04, 0.34, 0.74, 1],
+        colorA: [0.02, 0.07, 0.20, 1], colorB: [0.03, 0.26, 0.60, 1],
         accent: [0.34, 0.82, 1.0, 1], baseAmplitude: 0.30
     )
     static let processing = WaveStyle(
@@ -31,7 +31,7 @@ struct WaveStyle: Equatable {
         accent: [1.0, 0.66, 0.22, 1], baseAmplitude: 0.42
     )
     static let speaking = WaveStyle(
-        colorA: [0.02, 0.15, 0.10, 1], colorB: [0.04, 0.46, 0.30, 1],
+        colorA: [0.02, 0.12, 0.08, 1], colorB: [0.03, 0.36, 0.24, 1],
         accent: [0.42, 1.0, 0.72, 1], baseAmplitude: 0.32
     )
     static let error = WaveStyle(

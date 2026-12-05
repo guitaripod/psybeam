@@ -73,16 +73,17 @@ fragment float4 wave_fragment(VertexOut in [[stage_in]], constant WaveUniforms& 
     float shade = clamp(f * 1.5 - 0.1, 0.0, 1.0);
 
     float3 col = mix(u.colorA.rgb, u.colorB.rgb, shade);
-    col = mix(col, u.colorAccent.rgb, smoothstep(0.55, 1.0, bands) * (0.35 + 0.55 * amp));
-    col += (0.05 + 0.30 * amp) * bands;
+    col = mix(col, u.colorAccent.rgb, smoothstep(0.55, 1.0, bands) * (0.25 + 0.40 * amp));
+    col += (0.03 + 0.14 * amp) * bands;
 
     float2 c = uv - 0.5;
     c.x *= aspect;
-    float glow = exp(-dot(c, c) * (3.6 - 1.8 * amp)) * (0.12 + 0.72 * amp);
+    float glow = exp(-dot(c, c) * (3.6 - 1.8 * amp)) * (0.10 + 0.42 * amp);
     col += glow * u.colorAccent.rgb;
 
     float vig = smoothstep(1.3, 0.32, length(c));
     col *= mix(0.78, 1.0, vig);
+    col = col / (1.0 + 0.85 * max(max(col.r, col.g), col.b));
     col += (hash(uv * u.resolution + t) - 0.5) * 0.02;
 
     return float4(col, 1.0);

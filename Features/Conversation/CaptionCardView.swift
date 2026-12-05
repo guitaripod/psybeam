@@ -10,7 +10,7 @@ final class CaptionCardView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
-        backgroundColor = UIColor(white: 0.04, alpha: 0.55)
+        backgroundColor = UIColor(white: 0.03, alpha: 0.62)
         layer.cornerRadius = 26
         layer.cornerCurve = .continuous
         layer.borderWidth = 1

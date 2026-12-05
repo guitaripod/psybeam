@@ -105,7 +105,7 @@ extension ConversationViewController {
         promptLabel.alpha = 0
 
         sourceLabel.font = .systemFont(ofSize: 17, weight: .medium)
-        sourceLabel.textColor = UIColor.white.withAlphaComponent(0.5)
+        sourceLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         sourceLabel.textAlignment = .center
         sourceLabel.numberOfLines = 0
 
