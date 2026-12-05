@@ -124,8 +124,21 @@ extension ConversationViewController: DemoStage {
         case "destination": presentDestinationPicker()
         case "transcript": presentTranscriptSheet()
         case "store": presentStoreIfPossible()
+        case "phrase-download": presentDemoPhraseDownload()
         default: break
         }
+    }
+
+    /// The Phrase mode download part way through: one speech model in, the other at 64 %, the translations waiting.
+    func presentDemoPhraseDownload() {
+        let pair = viewModel.pair
+        let items: [PhraseDownloadModel.Item] = [
+            .init(kind: .speech(pair.traveler), state: .ready),
+            .init(kind: .speech(pair.local), state: .downloading(0.64)),
+            .init(kind: .translation(pair.traveler, pair.local), state: .waiting),
+            .init(kind: .translation(pair.local, pair.traveler), state: .waiting),
+        ]
+        present(PhraseDownloadSheet.makeController(pair: pair, preset: (.downloading, items)) { _ in }, animated: false)
     }
 
     func startDebugPressIfNeeded() {

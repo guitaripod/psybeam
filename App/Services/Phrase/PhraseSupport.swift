@@ -2,7 +2,7 @@ import Foundation
 import MidgarCore
 import PsybeamCore
 import Speech
-import Translation
+@preconcurrency import Translation
 
 /// Whether Phrase mode can run, and for which language pairs (Midgar D56). Phrase mode needs iOS 26's on-device speech
 /// recognition, which some iPhones lack, plus Apple's speech and translation models for both languages on the device.
@@ -40,17 +40,27 @@ nonisolated enum PhraseSupport {
         return readiness
     }
 
-    /// Installs the speech models for both languages of the pair. The translation models need the system's own
-    /// download sheet, which `PhraseDownloadSheet` shows.
-    static func installSpeechModels(for pair: LanguagePair) async throws {
-        guard #available(iOS 26.0, *) else { return }
-        for code in [pair.traveler, pair.local] {
-            guard let transcriber = await transcriber(for: code) else { continue }
-            if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                MidgarLog.info("phrase: installing speech model for \(code)", category: .translate)
-                try await request.downloadAndInstall()
-            }
+    /// Whether the speech model for one language is on the device: nil when on-device recognition does not speak it.
+    static func speechInstalled(_ code: String) async -> Bool? {
+        guard #available(iOS 26.0, *), let transcriber = await transcriber(for: code) else { return nil }
+        return await AssetInventory.status(forModules: [transcriber]) == .installed
+    }
+
+    /// Whether the translation model for one direction is on the device: nil when Apple does not translate it.
+    static func translationInstalled(from: String, to: String) async -> Bool? {
+        switch await LanguageAvailability().status(from: Locale.Language(identifier: from), to: Locale.Language(identifier: to)) {
+        case .installed: true
+        case .supported: false
+        default: nil
         }
+    }
+
+    /// The system's download of the speech model for one language, whose `progress` reports how far it is; nil when
+    /// nothing needs downloading.
+    @available(iOS 26.0, *)
+    static func speechInstallation(for code: String) async throws -> AssetInstallationRequest? {
+        guard let transcriber = await transcriber(for: code) else { return nil }
+        return try await AssetInventory.assetInstallationRequest(supporting: [transcriber])
     }
 
     /// The transcriber for a language, or nil when on-device recognition does not speak it.
