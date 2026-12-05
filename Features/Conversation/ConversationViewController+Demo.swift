@@ -162,6 +162,12 @@ extension ConversationViewController: DemoStage {
                 viewModel.setMode(mode)
                 MidgarLog.info("debug mode \(mode.rawValue), phrase available \(viewModel.offersPhraseMode)", category: .ui)
             }
+            if overrides.micMode {
+                let opened = await MicModePicker.shared.present(showingPanel: false)
+                MidgarLog.info("debug mic mode input \(opened ? "opened" : "refused")", category: .audio)
+                try? await Task.sleep(for: .seconds(6))
+                MicModePicker.shared.close()
+            }
             for (side, seconds) in overrides.holds {
                 try? await Task.sleep(for: .seconds(8))
                 MidgarLog.info("debug hold \(side) for \(seconds)s", category: .ui)

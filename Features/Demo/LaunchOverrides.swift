@@ -13,7 +13,8 @@ import PsybeamCore
 /// `PSYBEAM_DEBUG_HOLDS=traveler:6,local:5` holds each button for that many
 /// seconds in turn, eight seconds apart, for a hands-free check on a device
 /// while speech plays near it. `PSYBEAM_DEBUG_PHRASE_PAIRS=en:es,en:fi` logs
-/// each pair's Phrase mode readiness.
+/// each pair's Phrase mode readiness. `PSYBEAM_DEBUG_MIC_MODE=1` opens and
+/// closes the Mic Mode input before the holds, without the panel.
 struct LaunchOverrides {
     static let current = LaunchOverrides(environment: ProcessInfo.processInfo.environment)
 
@@ -24,12 +25,14 @@ struct LaunchOverrides {
     let mode: ConversationMode?
     let holds: [(Side, Double)]
     let phrasePairs: [LanguagePair]
+    let micMode: Bool
 
     init(environment: [String: String]) {
         offline = environment["PSYBEAM_FORCE_OFFLINE"] == "1"
         balance = environment["PSYBEAM_FORCE_BALANCE"].flatMap(Int.init)
         locationOffer = environment["PSYBEAM_DEBUG_LOCATION_OFFER"] == "1"
         press = environment["PSYBEAM_DEBUG_PRESS"].flatMap(Side.init(rawValue:))
+        micMode = environment["PSYBEAM_DEBUG_MIC_MODE"] == "1"
         mode = environment["PSYBEAM_DEBUG_MODE"].flatMap(ConversationMode.init(rawValue:))
         holds = (environment["PSYBEAM_DEBUG_HOLDS"] ?? "").split(separator: ",").compactMap { item in
             let parts = item.split(separator: ":")

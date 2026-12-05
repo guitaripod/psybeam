@@ -10,14 +10,14 @@ import WebRTC
 final class MicModePicker {
     static let shared = MicModePicker()
 
-    private let engine = AVAudioEngine()
+    private let input = SilentVoiceInput()
     private var observers: [NSObjectProtocol] = []
     private var deadline: Task<Void, Never>?
     private var leftForPanel = false
 
     /// Shows the panel, first asking for the microphone when it was never asked for. Returns false when the microphone
     /// is refused, so the caller can say where to allow it.
-    func present() async -> Bool {
+    func present(showingPanel: Bool = true) async -> Bool {
         guard await AVAudioApplication.requestRecordPermission() else { return false }
         if !RTCAudioSession.sharedInstance().isActive {
             do {
@@ -27,7 +27,7 @@ final class MicModePicker {
                 MidgarLog.error("mic mode input failed: \(error)", category: .audio)
             }
         }
-        AVCaptureDevice.showSystemUserInterface(.microphoneModes)
+        if showingPanel { AVCaptureDevice.showSystemUserInterface(.microphoneModes) }
         return true
     }
 
@@ -37,27 +37,25 @@ final class MicModePicker {
         deadline = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        guard engine.isRunning else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        try? engine.inputNode.setVoiceProcessingEnabled(false)
+        guard input.isRunning else { return }
+        input.stop()
         if !RTCAudioSession.sharedInstance().isActive {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         MidgarLog.info("mic mode input closed", category: .audio)
     }
 
-    /// Starts a voice-processed input whose buffers are dropped, which is what makes iOS offer the modes.
     private func openInput() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try session.setActive(true)
-        let input = engine.inputNode
-        try input.setVoiceProcessingEnabled(true)
-        input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { _, _ in }
-        engine.prepare()
-        try engine.start()
+        do {
+            try input.start()
+        } catch {
+            input.stop()
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            throw error
+        }
         MidgarLog.info("mic mode input open", category: .audio)
     }
 
@@ -83,5 +81,29 @@ final class MicModePicker {
             guard !Task.isCancelled else { return }
             self?.close()
         }
+    }
+}
+
+/// A voice-processed microphone input whose buffers are dropped, which is what makes iOS offer the microphone modes.
+/// It is nonisolated because the engine delivers buffers on its own audio thread; `@unchecked Sendable` holds because
+/// only the main actor calls `start` and `stop`, one at a time.
+nonisolated final class SilentVoiceInput: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+
+    var isRunning: Bool { engine.isRunning }
+
+    func start() throws {
+        let node = engine.inputNode
+        try node.setVoiceProcessingEnabled(true)
+        node.removeTap(onBus: 0)
+        node.installTap(onBus: 0, bufferSize: 1024, format: node.outputFormat(forBus: 0)) { _, _ in }
+        engine.prepare()
+        try engine.start()
+    }
+
+    func stop() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        try? engine.inputNode.setVoiceProcessingEnabled(false)
     }
 }
