@@ -6,7 +6,7 @@ The backend is the shared mako AICredits service behind the Midgar gateway. `DES
 ## Layout
 
 - `Core/PsybeamCore/Sources/PsybeamCore`: platform-agnostic Swift 6 (state enums, Sendable protocols exposing `AsyncStream`, DTOs, `CldrLanguageTable`, GRDB records); builds and tests on Linux and macOS
-- `App/`, `Features/`, `Resources/` and `Tests/` (xcodegen, UIKit, MVVM): `RealtimeCallService` (actor, `RTCPeerConnection` + `RTCAudioSession`), `LocationLanguageService`, `OpenAIRealtimeTranslate`; iOS 18+, iPhone-only, Swift 6, Mac build only
+- `App/`, `Features/`, `Resources/` and `Tests/` (xcodegen, UIKit, MVVM): `RealtimeCallService` (actor, `RTCPeerConnection` + `RTCAudioSession`), `LocationLanguageService`, `OpenAIRealtimeTranslate`; iOS 18+, iPhone and iPad (layout decided by window size in `ConversationLayoutPlan`, never by idiom; `PSYBEAM_WINDOW=WxH` lays out any split in DEBUG), Swift 6, Mac build only
 - `App/` (`PsybeamMidgar`, `LogCategories.swift`, `Services/` with `MakoGateway`), `Features/Settings/`, `scripts/`, `marketing/appstore/metadata/` (listing source of truth, push with `asc metadata push`), `store/privacy-label.md`
 - Backend source lives in the monorepo's `services/intelligence`, not here
 
@@ -22,7 +22,7 @@ scripts/ios-test.sh      # PsybeamCore (SPM) + hosted iOS TranslationLeg tests o
 - Never call `xcodebuild` raw. `ios-build.sh` runs `xcodegen generate` first and asserts no `.swift` is newer than the binary; adding or removing a file just means running it.
 - Launch in the simulator after any isolation change, a trap only shows at runtime. Sign the simulator build ad hoc (`CODE_SIGN_IDENTITY=-`, not `CODE_SIGNING_ALLOWED=NO`) for the keychain group and Midgar ID, or it logs `keychain(status: -34018)`.
 - Logs: `MidgarLog` writes os_log and `Library/Logs/psybeam.log` (categories in `App/LogCategories.swift`). Never `print`. Pull with the `ios-device-logs` skill or `devicectl ... copy from --source Library/Logs/psybeam.log`.
-- Screenshots: `scripts/capture-screenshots.sh` + `scripts/frame-screenshots.swift`.
+- Screenshots: `scripts/capture-screenshots.sh` (`PSYBEAM_DEVICE=ipad` for the iPad set) then `uv run scripts/market-compose.py` (real `frames` bezels) into `store/shots/{iphone,ipad}/<locale>/`, uploaded with `midgar shots psybeam --apply`; `--cpp` composes the custom product pages.
 
 ## Rules that break things
 

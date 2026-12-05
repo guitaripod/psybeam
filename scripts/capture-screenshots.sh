@@ -5,7 +5,7 @@
 # Drives the DEBUG-only PSYBEAM_DEMO routes (listening, them, destination,
 # coach-theirs, settings) with the simulator's language switched per locale,
 # and writes raw 1320×2868 captures. Frame the output with
-# scripts/frame-screenshots.swift.
+# scripts/market-compose.py.
 #
 # Usage:
 #   scripts/capture-screenshots.sh [locale ...]        # listing locales (default: all 34)
@@ -14,18 +14,29 @@
 #   PSYBEAM_SIM_NAME overrides the simulator (default "PsybeamShots" — create it
 #   first with: xcrun simctl create PsybeamShots "iPhone 17 Pro Max" <runtime>).
 #   PSYBEAM_SCREENS="hero reply" limits the screens captured.
+#   PSYBEAM_DEVICE=ipad captures the iPad set (2064×2752) on "PsybeamShotsPad"
+#   (iPad Pro 13-inch (M5)) into raw/ipad/<locale>; the default is the iPhone
+#   set (1320×2868) into raw/<locale>. Compose with scripts/market-compose.py.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 set -a; . "$ROOT/.env.local"; set +a
 
-SIM_NAME="${PSYBEAM_SIM_NAME:-PsybeamShots}"
+DEVICE="${PSYBEAM_DEVICE:-iphone}"
+if [ "$DEVICE" = "ipad" ]; then
+  SIM_NAME="${PSYBEAM_SIM_NAME:-PsybeamShotsPad}"
+  EXPECTED_SIZE="2064 2752"
+else
+  SIM_NAME="${PSYBEAM_SIM_NAME:-PsybeamShots}"
+  EXPECTED_SIZE="1320 2868"
+fi
 BUNDLE_ID="${PSYBEAM_BUNDLE_ID}"
 APP="$ROOT/build/sim/Psybeam.app"
 CAPTIONS_DIR="$ROOT/marketing/captions"
 CPP_PAGES_JSON="$ROOT/marketing/appstore/cpp/pages.json"
 RAW_ROOT="$ROOT/marketing/appstore/raw"
+[ "$DEVICE" = "ipad" ] && RAW_ROOT="$RAW_ROOT/ipad"
 SCREENS=(${PSYBEAM_SCREENS:-hero reply destination faces free})
 
 ALL_LOCALES="ar-SA cs da de-DE el en-AU en-CA en-GB en-US es-ES es-MX fi fr-CA fr-FR he hi id it ja ko ms nl-NL no pl pt-BR pt-PT ru sv th tr uk vi zh-Hans zh-Hant"
@@ -128,7 +139,7 @@ capture() {
     --terminate-running-process \
     "$UDID" "$BUNDLE_ID" \
     -AppleLanguages "($lang)" -AppleLocale "$region" >/dev/null
-  sleep 3
+  sleep 5
   xcrun simctl io "$UDID" screenshot --type png "$outdir/$screen.png" >/dev/null
 }
 
@@ -197,9 +208,10 @@ else
   done
 fi
 
-/opt/homebrew/bin/python3 - "$RAW_ROOT" <<'EOF'
+/opt/homebrew/bin/python3 - "$RAW_ROOT" $EXPECTED_SIZE <<'EOF'
 import os, struct, sys
 root = sys.argv[1]
+expected = (int(sys.argv[2]), int(sys.argv[3]))
 bad = []
 for dirpath, _, files in os.walk(root):
     for f in files:
@@ -207,8 +219,9 @@ for dirpath, _, files in os.walk(root):
         path = os.path.join(dirpath, f)
         with open(path, "rb") as fh:
             fh.seek(16); w, h = struct.unpack(">II", fh.read(8))
-        if (w, h) != (1320, 2868): bad.append((path, w, h))
+        if "/ipad/" in path and expected != (2064, 2752): continue
+        if (w, h) != expected: bad.append((path, w, h))
 if bad:
     print("❌ wrong size:", bad); sys.exit(1)
-print("✅ all captures are 1320×2868")
+print(f"✅ all captures are {expected[0]}×{expected[1]}")
 EOF
