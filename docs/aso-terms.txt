@@ -1,0 +1,35 @@
+us:voice translator
+us:live translator
+us:translator
+us:interpreter
+us:travel translator
+us:real time translator
+us:speech translator
+us:conversation translator
+us:ai translator
+us:translate voice
+gb:voice translator
+de:übersetzer sprache
+de:dolmetscher
+fr:traducteur vocal
+es:traductor de voz
+jp:音声翻訳
+jp:通訳
+kr:통역
+br:tradutor de voz
+it:traduttore vocale
+us:interpreter app
+us:live interpreter
+us:two way translator
+us:translator no subscription
+us:japanese voice translator
+us:thai translator
+us:speak to translate
+us:pocket interpreter
+us:face to face translator
+us:translator for travel
+us:hold to talk translator
+de:dolmetscher app
+jp:通訳 アプリ
+fr:interprète
+es:intérprete
