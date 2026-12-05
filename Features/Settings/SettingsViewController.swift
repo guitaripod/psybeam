@@ -67,7 +67,27 @@ final class SettingsViewController: UINavigationController {
         super.viewDidDisappear(animated)
         micModeTask?.cancel()
         micModeTask = nil
-        if presentingViewController == nil || isBeingDismissed { onDismiss?() }
+        if presentingViewController == nil || isBeingDismissed {
+            MicModePicker.shared.close()
+            onDismiss?()
+        }
+    }
+
+    /// Opens iOS's Mic Mode panel, or says where to allow the microphone when it is refused.
+    func chooseMicMode() {
+        Task {
+            guard await !MicModePicker.shared.present() else { return }
+            let alert = UIAlertController(
+                title: String(localized: "Microphone is off"),
+                message: String(localized: "Allow the microphone for Psybeam in the Settings app to choose Voice Isolation."),
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "Open Settings"), style: .default) { _ in
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            present(alert, animated: true)
+        }
     }
 
     /// Rebuilds every row from the current state. Rows read their values when built, so a change is shown by building

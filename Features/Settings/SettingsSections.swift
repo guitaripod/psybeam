@@ -53,7 +53,7 @@ extension SettingsViewController {
         let voiceIsolation = MidgarSettingsRow.custom(
             id: "voiceIsolation", title: String(localized: "Voice Isolation"), detail: Self.currentMicModeName(),
             systemImage: "waveform"
-        ) { AVCaptureDevice.showSystemUserInterface(.microphoneModes) }
+        ) { [weak self] in self?.chooseMicMode() }
         let chime = MidgarSettingsRow.toggle(
             id: "chime", title: String(localized: "Chime on their turn"), systemImage: "bell.fill",
             isOn: { AppSettings.turnChime },
