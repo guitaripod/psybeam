@@ -42,6 +42,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = makeRoot()
         self.window = window
         window.makeKeyAndVisible()
+        #if DEBUG
+        sizeWindowForVerificationIfAsked(window)
+        #endif
 
         reportAdAttributionOnce()
         MidgarLog.info("scene connected", category: .app)
@@ -124,4 +127,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let voice = PhraseVoice()
         return (PhraseCallService(voice: voice), PhraseCallService(voice: voice))
     }
+
+    #if DEBUG
+    /// `PSYBEAM_WINDOW=1194x834` lays the window out at that size, turned a quarter when it is wider than the screen,
+    /// since a simulator in windowed mode refuses a programmatic rotation and no simctl command resizes a window. A
+    /// window narrower than 680 points gets the compact width an iPad gives a split that size.
+    private func sizeWindowForVerificationIfAsked(_ window: UIWindow) {
+        guard let spec = ProcessInfo.processInfo.environment["PSYBEAM_WINDOW"] else { return }
+        let sides = spec.split(separator: "x").compactMap { Double($0) }
+        guard sides.count == 2 else { return }
+        let screen = window.windowScene?.screen.bounds ?? window.bounds
+        window.bounds = CGRect(x: 0, y: 0, width: sides[0], height: sides[1])
+        window.center = CGPoint(x: screen.midX, y: screen.midY)
+        if sides[0] > screen.width { window.transform = CGAffineTransform(rotationAngle: .pi / 2) }
+        if sides[0] < 680 { window.rootViewController?.traitOverrides.horizontalSizeClass = .compact }
+    }
+    #endif
 }

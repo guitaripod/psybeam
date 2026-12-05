@@ -207,6 +207,8 @@ extension ConversationViewController {
         captionCenter.constant = plan.captionCenterOffset
         promptCenter.constant = plan.captionCenterOffset - Self.promptAboveCaption
         buttonRowHeight.constant = plan.buttonRowHeight
+        meButton.setScale(plan.controlScale)
+        themButton.setScale(plan.controlScale)
         railWidth.constant = plan.transcriptWidth
         transcriptRail.isHidden = plan.transcriptWidth == 0
         transcriptRail.show(turns)

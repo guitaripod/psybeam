@@ -8,6 +8,8 @@ final class TalkButton: UIVisualEffectView {
     private var isActive = false
     private var isBeckoning = false
     private var pressAccepted = false
+    private let micSymbol: String
+    private var scale: CGFloat = 0
 
     /// Asked on touch-down; returning false (no consent yet, mic denied) keeps
     /// the button at rest instead of lighting it up for a hold that never started.
@@ -16,6 +18,7 @@ final class TalkButton: UIVisualEffectView {
 
     init(accent: UIColor, hint: String, micSymbol: String) {
         self.accent = accent
+        self.micSymbol = micSymbol
         super.init(effect: nil)
         if #available(iOS 26.0, *) {
             let glass = UIGlassEffect()
@@ -32,18 +35,15 @@ final class TalkButton: UIVisualEffectView {
         layer.borderColor = accent.withAlphaComponent(0.55).cgColor
         contentView.backgroundColor = UIColor(white: 0.04, alpha: 0.42)
 
-        icon.image = UIImage(systemName: micSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold))
         icon.tintColor = accent
         icon.contentMode = .center
 
-        languageLabel.font = .systemFont(ofSize: 21, weight: .bold)
         languageLabel.textColor = .white
         languageLabel.textAlignment = .center
         languageLabel.adjustsFontSizeToFitWidth = true
         languageLabel.minimumScaleFactor = 0.6
 
         hintLabel.text = hint
-        hintLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         hintLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         hintLabel.textAlignment = .center
 
@@ -68,6 +68,16 @@ final class TalkButton: UIVisualEffectView {
 
         isAccessibilityElement = true
         accessibilityTraits = .button
+        setScale(1)
+    }
+
+    /// Sets the icon and type to `scale` times their phone size, so a tablet's larger buttons carry type to match.
+    func setScale(_ scale: CGFloat) {
+        guard scale != self.scale else { return }
+        self.scale = scale
+        icon.image = UIImage(systemName: micSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 26 * scale, weight: .semibold))
+        languageLabel.font = .systemFont(ofSize: (21 * scale).rounded(), weight: .bold)
+        hintLabel.font = .systemFont(ofSize: (12 * scale).rounded(), weight: .semibold)
     }
 
     @available(*, unavailable)

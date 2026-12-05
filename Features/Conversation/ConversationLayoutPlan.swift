@@ -13,6 +13,7 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
 
     static let phoneCaptionPointSize: CGFloat = 36
     static let wideCaptionPointSize: CGFloat = 46
+    static let tabletCaptionPointSize: CGFloat = 56
     static let defaultButtonHeight: CGFloat = 116
 
     private static let captionInset: CGFloat = 28
@@ -27,11 +28,19 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
     private static let stackedButtonHeights: ClosedRange<CGFloat> = 116...260
     private static let sideButtonHeights: ClosedRange<CGFloat> = 88...160
     private static let widePointSizeThreshold: CGFloat = 520
+    private static let tabletPointSizeThreshold: CGFloat = 740
     private static let sideBySideCaptionShare: CGFloat = 0.55
     private static let transcriptMinWidth: CGFloat = 800
     private static let transcriptShare: CGFloat = 0.19
     private static let transcriptWidths: ClosedRange<CGFloat> = 170...220
     private static let transcriptGap: CGFloat = 30
+    private static let tabletWidth: CGFloat = 700
+    private static let largeTabletWidth: CGFloat = 1000
+    private static let tabletCaptionShare: CGFloat = 0.76
+    private static let tabletCaptionWidths: ClosedRange<CGFloat> = 660...800
+    private static let largeTabletButtonHeight: CGFloat = 200
+    private static let tabletControlWidth: CGFloat = 720
+    private static let tabletButtonHeight: CGFloat = 168
 
     let arrangement: Arrangement
     let captionColumn: ClosedRange<CGFloat>
@@ -40,6 +49,8 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
     let captionCenterOffset: CGFloat
     let buttonRowHeight: CGFloat
     let captionPointSize: CGFloat
+    /// How much larger than on a phone the talk buttons set their icon and type: above one only on a tablet.
+    let controlScale: CGFloat
     /// The width of the transcript rail on the leading edge, zero where the
     /// canvas is too narrow to give the conversation both a history and a stage.
     let transcriptWidth: CGFloat
@@ -78,11 +89,14 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
             let room = bottom - Self.badgeClearance - Self.bottomClearance - topBarBottom
             let each = ((room - Self.buttonSpacing) / 2).clamped(to: Self.sideButtonHeights)
             buttonRowHeight = each * 2 + Self.buttonSpacing
+            controlScale = size.width >= Self.largeTabletWidth && size.height >= Self.tabletWidth ? 1.25 : 1
         } else {
             arrangement = .stacked
             transcriptWidth = 0
-            captionColumn = Self.span(leading + Self.captionInset, trailing - Self.captionInset)
-            controlColumn = Self.span(leading + Self.controlInset, trailing - Self.controlInset)
+            let captionLimit = (size.width * Self.tabletCaptionShare).clamped(to: Self.tabletCaptionWidths)
+            captionColumn = Self.centered(Self.span(leading + Self.captionInset, trailing - Self.captionInset), within: captionLimit)
+            controlColumn = Self.centered(Self.span(leading + Self.controlInset, trailing - Self.controlInset), within: Self.tabletControlWidth)
+            let tablet = size.width >= Self.tabletWidth
             languageBarCenterX = (leading + trailing) / 2
             let tallFold = fold.flatMap { $0.width > $0.height ? $0 : nil }
             if let tallFold, foldIsActive {
@@ -94,8 +108,11 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
                 let room = bottom - tallFold.maxY - Self.bottomClearance - Self.badgeClearance - Self.coachClearance
                 buttonRowHeight = room.clamped(to: Self.stackedButtonHeights)
             } else {
-                buttonRowHeight = Self.defaultButtonHeight
+                buttonRowHeight = tablet
+                    ? (size.width >= Self.largeTabletWidth ? Self.largeTabletButtonHeight : Self.tabletButtonHeight)
+                    : Self.defaultButtonHeight
             }
+            controlScale = tablet ? (size.width >= Self.largeTabletWidth ? 1.45 : 1.25) : 1
         }
         let width = captionColumn.upperBound - captionColumn.lowerBound
         captionPointSize = Self.captionPointSize(for: width)
@@ -106,11 +123,20 @@ nonisolated struct ConversationLayoutPlan: Equatable, Sendable {
     /// on a line.
     private static func captionPointSize(for width: CGFloat) -> CGFloat {
         switch width {
+        case Self.tabletPointSizeThreshold...: tabletCaptionPointSize
         case Self.widePointSizeThreshold...: wideCaptionPointSize
         case 300...: phoneCaptionPointSize
         case 215...: 34
         default: 30
         }
+    }
+
+    /// A column no wider than `width`, kept on the middle of the one it was, so an upright tablet keeps its caption a
+    /// readable measure and its buttons within both thumbs' reach instead of spreading edge to edge.
+    private static func centered(_ column: ClosedRange<CGFloat>, within width: CGFloat) -> ClosedRange<CGFloat> {
+        let excess = (column.upperBound - column.lowerBound) - width
+        guard excess > 0 else { return column }
+        return (column.lowerBound + excess / 2)...(column.upperBound - excess / 2)
     }
 
     /// A column, never negative in width, however narrow the window.

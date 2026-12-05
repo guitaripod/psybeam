@@ -16,6 +16,31 @@ struct ConversationLayoutPlanTests {
         #expect(plan.captionCenterOffset == -40)
         #expect(plan.buttonRowHeight == ConversationLayoutPlan.defaultButtonHeight)
         #expect(plan.captionPointSize == ConversationLayoutPlan.phoneCaptionPointSize)
+        #expect(plan.controlScale == 1)
+    }
+
+    @Test("An upright tablet centres a readable caption and reachable, taller buttons")
+    func uprightTablet() {
+        let plan = ConversationLayoutPlan(
+            size: CGSize(width: 834, height: 1210),
+            safeInsets: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), fold: nil, topBarBottom: 90)
+        #expect(plan.arrangement == .stacked)
+        #expect(plan.captionColumn == 87...747)
+        #expect(plan.controlColumn == 57...777)
+        #expect(plan.buttonRowHeight == 168)
+        #expect(plan.captionPointSize == ConversationLayoutPlan.wideCaptionPointSize)
+    }
+
+    @Test("A large upright tablet sets a larger caption and taller buttons")
+    func largeUprightTablet() {
+        let plan = ConversationLayoutPlan(
+            size: CGSize(width: 1032, height: 1376),
+            safeInsets: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), fold: nil, topBarBottom: 90)
+        #expect(abs(plan.captionColumn.lowerBound - 123.84) < 0.01)
+        #expect(abs(plan.captionColumn.upperBound - 908.16) < 0.01)
+        #expect(plan.buttonRowHeight == 200)
+        #expect(plan.controlScale == 1.45)
+        #expect(plan.captionPointSize == ConversationLayoutPlan.tabletCaptionPointSize)
     }
 
     @Test("A vertical bar's inset moves both columns and the language bar off it")
