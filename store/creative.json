@@ -1,0 +1,48 @@
+{
+  "root": "..",
+  "ground": [
+    "#05070F",
+    "#0C1F2E",
+    "#123A3A"
+  ],
+  "glow": "#3FD0A0",
+  "header": [
+    {
+      "master": "marketing/appstore/masters/en-US/iphone/destination.png",
+      "height": 1650,
+      "center": 700,
+      "top": 470,
+      "angle": 7
+    },
+    {
+      "master": "marketing/appstore/masters/en-US/iphone/hero.png",
+      "height": 2080,
+      "center": 1920,
+      "top": 170,
+      "angle": 0
+    },
+    {
+      "master": "marketing/appstore/masters/en-US/iphone/reply.png",
+      "height": 1650,
+      "center": 3140,
+      "top": 470,
+      "angle": -7
+    }
+  ],
+  "search": [
+    {
+      "master": "marketing/appstore/masters/en-US/iphone/reply.png",
+      "height": 2520,
+      "center": 2420,
+      "top": 300,
+      "angle": 0
+    },
+    {
+      "master": "marketing/appstore/masters/en-US/iphone/hero.png",
+      "height": 1820,
+      "center": 1180,
+      "top": 820,
+      "angle": -6
+    }
+  ]
+}
