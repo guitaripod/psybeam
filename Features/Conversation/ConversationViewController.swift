@@ -35,7 +35,8 @@ final class ConversationViewController: UIViewController {
     let cloudBadgePill = UIView()
     let modeButton = UIButton(type: .system)
     var consentDeclined = false
-    var exchangeSides: Set<Side> = []
+    var conversation = ConversationTally()
+    var quietTask: Task<Void, Never>?
     let gearGlass = UIVisualEffectView()
     let gearIcon = UIImageView()
     let languageBarHost = UIView()
@@ -403,6 +404,9 @@ final class ConversationViewController: UIViewController {
     /// Hangs both legs up as the app leaves the screen. The settles go out over the network, so the app asks for a
     /// little background time to send them instead of leaving each reservation to the next launch.
     func endSessionInBackground() {
+        quietTask?.cancel()
+        quietTask = nil
+        conversation = ConversationTally()
         var task = UIBackgroundTaskIdentifier.invalid
         task = UIApplication.shared.beginBackgroundTask(withName: "psybeam.settle") {
             UIApplication.shared.endBackgroundTask(task)
@@ -459,6 +463,9 @@ final class ConversationViewController: UIViewController {
     /// Screen-side bookkeeping for a hold, shared by live holds and scripted
     /// demo holds so both drive the same coach and caption state.
     func beginHold(_ speaker: Side) {
+        quietTask?.cancel()
+        quietTask = nil
+        ReviewPrompt.holdBegan()
         heldSide = speaker
         turnProducedText = false
         pendingTurns.insert(speaker)
@@ -613,12 +620,30 @@ final class ConversationViewController: UIViewController {
         }
     }
 
-    /// Counts the turn for Lifestream and for the rating prompt, which waits for a real exchange: a turn each way.
+    /// Counts the turn for Lifestream, for the first run and for the rating prompt, which hears about the conversation once
+    /// it has gone quiet.
     func noteFinishedTurn(by speaker: Side) {
         MidgarSignals.noteFeature(mode == .phrase ? "phrase_turn" : "live_turn")
-        exchangeSides.insert(speaker)
-        ReviewPrompt.recordTurn(in: view.window?.windowScene, completesExchange: exchangeSides.count == 2)
+        AppSettings.completedTurns += 1
+        conversation.count(speaker)
+        waitForQuiet()
     }
+
+    /// A conversation is over once nobody has held a talk button and no turn has been settling for `quietAfter`, longer
+    /// than the legs' own idle hang-up. Its turns then go to the rating prompt from this screen, and the next turn starts
+    /// a new conversation.
+    func waitForQuiet() {
+        quietTask?.cancel()
+        quietTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.quietAfter)
+            guard !Task.isCancelled, let self, heldSide == nil, pendingTurns.isEmpty else { return }
+            quietTask = nil
+            ReviewPrompt.note(conversation.moment, from: self)
+            conversation = ConversationTally()
+        }
+    }
+
+    static let quietAfter: Duration = .seconds(35)
 
     static func speakPrompt(for code: String) -> String {
         let base = String(code.prefix(2)).lowercased()

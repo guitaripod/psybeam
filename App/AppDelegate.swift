@@ -26,7 +26,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ = DatabaseManager.shared
         PsybeamMidgar.shared.start()
         MidgarHeroRenderer.prepare()
-        ReviewPrompt.beginSession()
+        ReviewPrompt.start()
         #if DEBUG
         MidgarFrameWatch.shared.startIfRequested()
         #endif
