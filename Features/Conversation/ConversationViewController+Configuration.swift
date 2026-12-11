@@ -1,3 +1,4 @@
+import MidgarUI
 import PsybeamCore
 import UIKit
 
@@ -232,6 +233,7 @@ extension ConversationViewController {
             gearGlass.effect = effect
         } else {
             gearGlass.effect = UIBlurEffect(style: .systemThinMaterialDark)
+            gearGlass.midgarPressable(cornerRadius: 23)
         }
         gearGlass.layer.cornerRadius = 23
         gearGlass.layer.cornerCurve = .continuous
