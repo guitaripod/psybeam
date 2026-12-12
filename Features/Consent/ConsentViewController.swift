@@ -26,6 +26,29 @@ final class ConsentViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Escape answers Not now, so a hardware keyboard can leave the gate the
+    /// way the button does. Return stays with the focus system so it can only
+    /// agree through the button that is actually focused.
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            UIKeyCommand(title: String(localized: "Not now"), action: #selector(declinePressed), input: UIKeyCommand.inputEscape, modifierFlags: []),
+        ]
+    }
+
+    @objc private func agreePressed() {
+        onAgree?()
+    }
+
+    /// The same "no" the Not now button gives. Escape reaches it through the app
+    /// delegate when this sheet is the one in front.
+    func decline() {
+        onDecline?()
+    }
+
+    @objc private func declinePressed() {
+        decline()
+    }
+
     private func build() {
         let icon = UIImageView(image: UIImage(systemName: "cloud", withConfiguration: UIImage.SymbolConfiguration(pointSize: 50, weight: .semibold)))
         icon.tintColor = brand
@@ -60,13 +83,13 @@ final class ConsentViewController: UIViewController {
         config.attributedTitle = AttributedString(String(localized: "Agree & Continue"), attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .semibold)]))
         config.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20)
         agree.configuration = config
-        agree.addAction(UIAction { [weak self] _ in self?.onAgree?() }, for: .touchUpInside)
+        agree.addTarget(self, action: #selector(agreePressed), for: .touchUpInside)
 
         let decline = UIButton(type: .system)
         decline.setTitle(String(localized: "Not now"), for: .normal)
         decline.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
         decline.tintColor = .secondaryLabel
-        decline.addAction(UIAction { [weak self] _ in self?.onDecline?() }, for: .touchUpInside)
+        decline.addTarget(self, action: #selector(declinePressed), for: .touchUpInside)
 
         let footnote = UILabel()
         footnote.text = String(localized: "You can withdraw consent anytime in Settings.")

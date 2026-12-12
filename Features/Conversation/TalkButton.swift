@@ -10,6 +10,7 @@ final class TalkButton: UIVisualEffectView {
     private var pressAccepted = false
     private let micSymbol: String
     private var scale: CGFloat = 0
+    private lazy var hover = PointerHighlight(cornerRadius: layer.cornerRadius)
 
     /// Asked on touch-down; returning false (no consent yet, mic denied) keeps
     /// the button at rest instead of lighting it up for a hold that never started.
@@ -68,6 +69,7 @@ final class TalkButton: UIVisualEffectView {
 
         isAccessibilityElement = true
         accessibilityTraits = .button
+        hover.attach(to: self)
         setScale(1)
     }
 
@@ -129,15 +131,59 @@ final class TalkButton: UIVisualEffectView {
     @objc private func handlePress(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
         case .began:
-            pressAccepted = onPress?() ?? false
-            if pressAccepted { setActive(true) }
+            beginHold()
         case .ended, .cancelled, .failed:
-            guard pressAccepted else { return }
-            pressAccepted = false
-            setActive(false)
-            onRelease?()
+            endHold()
         default:
             break
         }
+    }
+
+    /// With a hardware keyboard the focused plate takes Space the way a thumb
+    /// takes the screen: down starts the hold through the gate a touch goes
+    /// through, and up ends it, so the keyboard never bypasses consent, the
+    /// microphone, the coach or a turn already settling.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard isFocused, presses.contains(where: { $0.key?.keyCode == .keyboardSpacebar || $0.key?.keyCode == .keyboardReturnOrEnter }) else {
+            super.pressesBegan(presses, with: event)
+            return
+        }
+        beginHold()
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard presses.contains(where: { $0.key?.keyCode == .keyboardSpacebar || $0.key?.keyCode == .keyboardReturnOrEnter }) else {
+            super.pressesEnded(presses, with: event)
+            return
+        }
+        endHold()
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        endHold()
+        super.pressesCancelled(presses, with: event)
+    }
+
+    private func beginHold() {
+        guard !pressAccepted else { return }
+        pressAccepted = onPress?() ?? false
+        if pressAccepted { setActive(true) }
+    }
+
+    private func endHold() {
+        guard pressAccepted else { return }
+        pressAccepted = false
+        setActive(false)
+        onRelease?()
+    }
+
+    override var canBecomeFocused: Bool { true }
+
+    /// The plate is not a control, so the focus ring is its own to draw: the
+    /// system halo, around the corners it already has.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        focusEffect = UIFocusHaloEffect(path: UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius))
     }
 }

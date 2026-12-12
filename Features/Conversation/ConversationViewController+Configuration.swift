@@ -248,6 +248,7 @@ extension ConversationViewController {
             gearIcon.centerYAnchor.constraint(equalTo: gearGlass.contentView.centerYAnchor),
         ])
         gearGlass.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openSettings)))
+        gearGlass.onActivate = { [weak self] in self?.openSettings() }
         gearGlass.isAccessibilityElement = true
         gearGlass.accessibilityLabel = String(localized: "Settings")
     }

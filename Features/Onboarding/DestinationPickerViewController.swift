@@ -151,7 +151,9 @@ final class DestinationPickerViewController: UIViewController {
         dismiss(animated: true) { self.onPick?(code) }
     }
 
-    private func skip() {
+    /// "Not now": also the answer Escape gives, and the way a dismissal without a
+    /// pick reports itself.
+    func skip() {
         dismiss(animated: true) { self.onSkip?() }
     }
 }

@@ -37,7 +37,7 @@ final class ConversationViewController: UIViewController {
     var consentDeclined = false
     var conversation = ConversationTally()
     var quietTask: Task<Void, Never>?
-    let gearGlass = UIVisualEffectView()
+    let gearGlass = GlassControlView(cornerRadius: 23)
     let gearIcon = UIImageView()
     let languageBarHost = UIView()
     let youLangButton = UIButton(type: .system)

@@ -5,6 +5,8 @@ import UIKit
 extension ConversationViewController {
     var mode: ConversationMode { viewModel.mode }
 
+    var offersPhraseMode: Bool { viewModel.offersPhraseMode }
+
     /// The badge above the talk buttons says where the speech goes. Where Phrase mode runs it is also the switch
     /// between the two modes, so the stranger's sign and the operator's choice are one control.
     func configureModeSwitch() {

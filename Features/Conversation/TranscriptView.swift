@@ -67,6 +67,7 @@ final class TranscriptView: UIView {
         tableView.contentInset = UIEdgeInsets(top: 2, left: 0, bottom: 8, right: 0)
         tableView.register(TranscriptCell.self, forCellReuseIdentifier: TranscriptCell.reuseIdentifier)
         tableView.dataSource = self
+        tableView.delegate = self
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 72
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -107,6 +108,38 @@ extension TranscriptView: UITableViewDataSource {
         let cell = tableView.dequeueReusableCell(withIdentifier: TranscriptCell.reuseIdentifier, for: indexPath)
         (cell as? TranscriptCell)?.show(turns[indexPath.row])
         return cell
+    }
+}
+
+/// A turn's long press — or the pointer's secondary click — offers the two lines
+/// the row shows, in the order they were read: the translation, then what was
+/// actually said. Touch and the trackpad reach the same menu.
+extension TranscriptView: UITableViewDelegate {
+    func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        guard turns.indices.contains(indexPath.row) else { return nil }
+        let turn = turns[indexPath.row]
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+            Self.menu(for: turn)
+        }
+    }
+
+    private static func menu(for turn: ConversationTurn) -> UIMenu {
+        var actions: [UIAction] = []
+        if !turn.read.isEmpty {
+            actions.append(copyAction(String(localized: "Copy Translation"), turn.read))
+        }
+        if !turn.said.isEmpty, turn.said != turn.read {
+            actions.append(copyAction(String(localized: "Copy Original"), turn.said))
+            actions.append(copyAction(String(localized: "Copy Both"), turn.said + "\n" + turn.read))
+        }
+        return UIMenu(children: actions)
+    }
+
+    private static func copyAction(_ title: String, _ text: String) -> UIAction {
+        UIAction(title: title, image: UIImage(systemName: "doc.on.doc")) { _ in
+            UIPasteboard.general.string = text
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
     }
 }
 
