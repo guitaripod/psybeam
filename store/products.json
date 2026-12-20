@@ -1,6 +1,354 @@
 {
   "version": 1,
-  "subscriptionGroups": [],
+  "subscriptionGroups": [
+    {
+      "referenceName": "Psybeam Plans",
+      "localizations": {
+        "ar-SA": {
+          "name": "خطط Psybeam"
+        },
+        "da": {
+          "name": "Psybeam-abonnementer"
+        },
+        "de-DE": {
+          "name": "Psybeam-Abos"
+        },
+        "el": {
+          "name": "Πλάνα Psybeam"
+        },
+        "en-US": {
+          "name": "Psybeam Plans"
+        },
+        "es-ES": {
+          "name": "Planes de Psybeam"
+        },
+        "es-MX": {
+          "name": "Planes de Psybeam"
+        },
+        "fi": {
+          "name": "Psybeam-tilaukset"
+        },
+        "fr-CA": {
+          "name": "Forfaits Psybeam"
+        },
+        "fr-FR": {
+          "name": "Formules Psybeam"
+        },
+        "he": {
+          "name": "מסלולי Psybeam"
+        },
+        "hi": {
+          "name": "Psybeam प्लान"
+        },
+        "id": {
+          "name": "Paket Psybeam"
+        },
+        "it": {
+          "name": "Piani Psybeam"
+        },
+        "ja": {
+          "name": "Psybeamプラン"
+        },
+        "ko": {
+          "name": "Psybeam 플랜"
+        },
+        "nl-NL": {
+          "name": "Psybeam-abonnementen"
+        },
+        "no": {
+          "name": "Psybeam-abonnementer"
+        },
+        "pl": {
+          "name": "Plany Psybeam"
+        },
+        "pt-BR": {
+          "name": "Planos do Psybeam"
+        },
+        "pt-PT": {
+          "name": "Planos do Psybeam"
+        },
+        "ru": {
+          "name": "Планы Psybeam"
+        },
+        "sv": {
+          "name": "Psybeam-abonnemang"
+        },
+        "th": {
+          "name": "แพ็กเกจ Psybeam"
+        },
+        "tr": {
+          "name": "Psybeam Planları"
+        },
+        "vi": {
+          "name": "Gói Psybeam"
+        },
+        "zh-Hans": {
+          "name": "Psybeam 套餐"
+        },
+        "zh-Hant": {
+          "name": "Psybeam 方案"
+        }
+      },
+      "subscriptions": [
+        {
+          "productId": "com.guitaripod.psybeam.plan.month",
+          "referenceName": "Psybeam Monthly",
+          "duration": "ONE_MONTH",
+          "groupLevel": 1,
+          "familySharable": false,
+          "price": {
+            "territory": "USA",
+            "amount": "29.99"
+          },
+          "introductoryOffers": [],
+          "localizations": {
+            "ar-SA": {
+              "name": "شهري · 400 دقيقة",
+              "description": "400 دقيقة من الترجمة الصوتية الفورية كل شهر"
+            },
+            "da": {
+              "name": "Månedlig · 400 minutter",
+              "description": "400 minutters live taleoversættelse hver måned"
+            },
+            "de-DE": {
+              "name": "Monatlich · 400 Minuten",
+              "description": "400 Minuten Live-Sprachübersetzung pro Monat"
+            },
+            "el": {
+              "name": "Μηνιαίο · 400 λεπτά",
+              "description": "400 λεπτά ζωντανής φωνητικής μετάφρασης τον μήνα"
+            },
+            "en-US": {
+              "name": "Monthly · 400 minutes",
+              "description": "400 minutes of live voice translation every month"
+            },
+            "es-ES": {
+              "name": "Mensual · 400 minutos",
+              "description": "400 minutos de traducción de voz en vivo cada mes"
+            },
+            "es-MX": {
+              "name": "Mensual · 400 minutos",
+              "description": "400 minutos de traducción de voz en vivo cada mes"
+            },
+            "fi": {
+              "name": "Kuukausi · 400 minuuttia",
+              "description": "400 minuuttia live-puhekäännöstä joka kuukausi"
+            },
+            "fr-CA": {
+              "name": "Mensuel · 400 minutes",
+              "description": "400 minutes de traduction vocale en direct par mois"
+            },
+            "fr-FR": {
+              "name": "Mensuel · 400 minutes",
+              "description": "400 minutes de traduction vocale en direct par mois"
+            },
+            "he": {
+              "name": "חודשי · 400 דקות",
+              "description": "400 דקות של תרגום קולי חי בכל חודש"
+            },
+            "hi": {
+              "name": "मासिक · 400 मिनट",
+              "description": "हर महीने 400 मिनट का लाइव वॉइस अनुवाद"
+            },
+            "id": {
+              "name": "Bulanan · 400 menit",
+              "description": "400 menit terjemahan suara langsung setiap bulan"
+            },
+            "it": {
+              "name": "Mensile · 400 minuti",
+              "description": "400 minuti di traduzione vocale dal vivo al mese"
+            },
+            "ja": {
+              "name": "月間 · 400分",
+              "description": "毎月400分のリアルタイム音声翻訳"
+            },
+            "ko": {
+              "name": "월간 · 400분",
+              "description": "매월 400분의 실시간 음성 통역"
+            },
+            "nl-NL": {
+              "name": "Maandelijks · 400 minuten",
+              "description": "400 minuten live spraakvertaling per maand"
+            },
+            "no": {
+              "name": "Månedlig · 400 minutter",
+              "description": "400 minutter direkte taleoversettelse hver måned"
+            },
+            "pl": {
+              "name": "Miesięczny · 400 minut",
+              "description": "400 minut tłumaczenia mowy na żywo co miesiąc"
+            },
+            "pt-BR": {
+              "name": "Mensal · 400 minutos",
+              "description": "400 minutos de tradução de voz ao vivo por mês"
+            },
+            "pt-PT": {
+              "name": "Mensal · 400 minutos",
+              "description": "400 minutos de tradução de voz em direto por mês"
+            },
+            "ru": {
+              "name": "Месяц · 400 минут",
+              "description": "400 минут живого голосового перевода каждый месяц"
+            },
+            "sv": {
+              "name": "Månad · 400 minuter",
+              "description": "400 minuter direkt röstöversättning varje månad"
+            },
+            "th": {
+              "name": "รายเดือน · 400 นาที",
+              "description": "แปลเสียงสด 400 นาทีทุกเดือน"
+            },
+            "tr": {
+              "name": "Aylık · 400 dakika",
+              "description": "Her ay 400 dakika canlı sesli çeviri"
+            },
+            "vi": {
+              "name": "Hằng tháng · 400 phút",
+              "description": "400 phút dịch giọng nói trực tiếp mỗi tháng"
+            },
+            "zh-Hans": {
+              "name": "每月 · 400 分钟",
+              "description": "每月 400 分钟实时语音翻译"
+            },
+            "zh-Hant": {
+              "name": "每月 · 400 分鐘",
+              "description": "每月 400 分鐘即時語音翻譯"
+            }
+          },
+          "reviewScreenshot": "shots/review/plans.png",
+          "reviewNote": "Each period of Psybeam Monthly grants 400 minutes of live voice translation; minutes refill at every renewal and do not roll over. Our server grants them from the App Store subscription. To see the plans: Settings (gear) > Minutes > Get a plan, or tap the notice the conversation screen shows when minutes run low or out. Phrase mode (on-device, iOS 26 and later) stays free without a plan."
+        },
+        {
+          "productId": "com.guitaripod.psybeam.plan.week",
+          "referenceName": "Psybeam Weekly",
+          "duration": "ONE_WEEK",
+          "groupLevel": 2,
+          "familySharable": false,
+          "price": {
+            "territory": "USA",
+            "amount": "9.99"
+          },
+          "introductoryOffers": [],
+          "localizations": {
+            "ar-SA": {
+              "name": "أسبوعي · 120 دقيقة",
+              "description": "120 دقيقة من الترجمة الصوتية الفورية كل أسبوع"
+            },
+            "da": {
+              "name": "Ugentlig · 120 minutter",
+              "description": "120 minutters live taleoversættelse hver uge"
+            },
+            "de-DE": {
+              "name": "Wöchentlich · 120 Minuten",
+              "description": "120 Minuten Live-Sprachübersetzung pro Woche"
+            },
+            "el": {
+              "name": "Εβδομαδιαίο · 120 λεπτά",
+              "description": "120 λεπτά ζωντανής φωνητικής μετάφρασης την εβδομάδα"
+            },
+            "en-US": {
+              "name": "Weekly · 120 minutes",
+              "description": "120 minutes of live voice translation every week"
+            },
+            "es-ES": {
+              "name": "Semanal · 120 minutos",
+              "description": "120 minutos de traducción de voz en vivo cada semana"
+            },
+            "es-MX": {
+              "name": "Semanal · 120 minutos",
+              "description": "120 minutos de traducción de voz en vivo cada semana"
+            },
+            "fi": {
+              "name": "Viikko · 120 minuuttia",
+              "description": "120 minuuttia live-puhekäännöstä joka viikko"
+            },
+            "fr-CA": {
+              "name": "Hebdo · 120 minutes",
+              "description": "120 minutes de traduction vocale en direct par semaine"
+            },
+            "fr-FR": {
+              "name": "Hebdo · 120 minutes",
+              "description": "120 minutes de traduction vocale en direct par semaine"
+            },
+            "he": {
+              "name": "שבועי · 120 דקות",
+              "description": "120 דקות של תרגום קולי חי בכל שבוע"
+            },
+            "hi": {
+              "name": "साप्ताहिक · 120 मिनट",
+              "description": "हर हफ़्ते 120 मिनट का लाइव वॉइस अनुवाद"
+            },
+            "id": {
+              "name": "Mingguan · 120 menit",
+              "description": "120 menit terjemahan suara langsung setiap minggu"
+            },
+            "it": {
+              "name": "Settimanale · 120 minuti",
+              "description": "120 minuti di traduzione vocale dal vivo a settimana"
+            },
+            "ja": {
+              "name": "週間 · 120分",
+              "description": "毎週120分のリアルタイム音声翻訳"
+            },
+            "ko": {
+              "name": "주간 · 120분",
+              "description": "매주 120분의 실시간 음성 통역"
+            },
+            "nl-NL": {
+              "name": "Wekelijks · 120 minuten",
+              "description": "120 minuten live spraakvertaling per week"
+            },
+            "no": {
+              "name": "Ukentlig · 120 minutter",
+              "description": "120 minutter direkte taleoversettelse hver uke"
+            },
+            "pl": {
+              "name": "Tygodniowy · 120 minut",
+              "description": "120 minut tłumaczenia mowy na żywo co tydzień"
+            },
+            "pt-BR": {
+              "name": "Semanal · 120 minutos",
+              "description": "120 minutos de tradução de voz ao vivo por semana"
+            },
+            "pt-PT": {
+              "name": "Semanal · 120 minutos",
+              "description": "120 minutos de tradução de voz em direto por semana"
+            },
+            "ru": {
+              "name": "Неделя · 120 минут",
+              "description": "120 минут живого голосового перевода каждую неделю"
+            },
+            "sv": {
+              "name": "Vecka · 120 minuter",
+              "description": "120 minuter direkt röstöversättning varje vecka"
+            },
+            "th": {
+              "name": "รายสัปดาห์ · 120 นาที",
+              "description": "แปลเสียงสด 120 นาทีทุกสัปดาห์"
+            },
+            "tr": {
+              "name": "Haftalık · 120 dakika",
+              "description": "Her hafta 120 dakika canlı sesli çeviri"
+            },
+            "vi": {
+              "name": "Hằng tuần · 120 phút",
+              "description": "120 phút dịch giọng nói trực tiếp mỗi tuần"
+            },
+            "zh-Hans": {
+              "name": "每周 · 120 分钟",
+              "description": "每周 120 分钟实时语音翻译"
+            },
+            "zh-Hant": {
+              "name": "每週 · 120 分鐘",
+              "description": "每週 120 分鐘即時語音翻譯"
+            }
+          },
+          "reviewScreenshot": "shots/review/plans.png",
+          "reviewNote": "Each period of Psybeam Weekly grants 120 minutes of live voice translation; minutes refill at every renewal and do not roll over. Our server grants them from the App Store subscription. To see the plans: Settings (gear) > Minutes > Get a plan, or tap the notice the conversation screen shows when minutes run low or out. Phrase mode (on-device, iOS 26 and later) stays free without a plan."
+        }
+      ]
+    }
+  ],
   "inAppPurchases": [
     {
       "productId": "com.guitaripod.psybeam.credits.large",
