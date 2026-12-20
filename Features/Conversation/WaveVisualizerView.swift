@@ -1,8 +1,9 @@
-import MetalKit
+import Metal
+import QuartzCore
 import simd
 import UIKit
 
-private struct WaveUniforms {
+nonisolated struct WaveUniforms {
     var colorA: SIMD4<Float> = .zero
     var colorB: SIMD4<Float> = .zero
     var colorAccent: SIMD4<Float> = .zero
@@ -12,7 +13,7 @@ private struct WaveUniforms {
     var mode: Float = 0
 }
 
-struct WaveStyle: Equatable {
+nonisolated struct WaveStyle: Equatable, Sendable {
     var colorA: SIMD4<Float>
     var colorB: SIMD4<Float>
     var accent: SIMD4<Float>
@@ -40,129 +41,92 @@ struct WaveStyle: Equatable {
     )
 }
 
-final class WaveVisualizerView: MTKView {
-    private let renderer: WaveRenderer
+/// The aurora behind the conversation. It is drawn on a thread of its own (``WaveRenderLoop``): drawn from the main
+/// thread, every frame waited there for a drawable the display had not yet given back, which on an iPhone XS was 94%
+/// of the main thread's time and held every screen above it, Settings included, at 40 fps.
+final class WaveVisualizerView: UIView {
+    /// Why the aurora is not drawing. It draws only while nothing holds it, so a sheet that covers it stays covered
+    /// when the app comes back to the foreground underneath.
+    enum PauseReason: Hashable {
+        case background
+        case covered
+        case offscreen
+    }
+
+    /// One pixel per point: the aurora is soft noise with no edge to sharpen, so the display's 2x or 3x only multiplied
+    /// the shader's work by four or nine (17.6 ms of GPU a frame on an iPhone XS at 2x, 4.8 ms at 1x).
+    static let renderScale: CGFloat = 1
+
+    /// The aurora drifts slowly enough that half the frames are indistinguishable while nothing is being heard or
+    /// said; a turn gets the full rate back, because the wave then follows the voice.
+    static func frameRate(for style: WaveStyle) -> Float {
+        style == .idle || style == .error ? 30 : 60
+    }
+
+    override class var layerClass: AnyClass { CAMetalLayer.self }
+
+    private let loop: WaveRenderLoop
+    private(set) var pauseReasons: Set<PauseReason> = [.offscreen]
+    private(set) var drawableSize = CGSize.zero
+
+    var isPaused: Bool { !pauseReasons.isEmpty }
 
     init() {
         guard let device = MTLCreateSystemDefaultDevice(), let renderer = WaveRenderer(device: device) else {
             fatalError("Metal unavailable")
         }
-        self.renderer = renderer
-        super.init(frame: .zero, device: device)
-        delegate = renderer
-        preferredFramesPerSecond = 60
-        isPaused = false
-        enableSetNeedsDisplay = false
-        framebufferOnly = true
+        loop = WaveRenderLoop(renderer: renderer)
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
-        contentScaleFactor = 2.0
-        clearColor = MTLClearColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
+        backgroundColor = UIColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
+        if let layer = layer as? CAMetalLayer {
+            layer.device = device
+            layer.pixelFormat = .bgra8Unorm
+            layer.framebufferOnly = true
+            layer.isOpaque = true
+            loop.start(on: layer)
+        }
         apply(.idle)
     }
 
-    func apply(_ style: WaveStyle) {
-        renderer.apply(style)
-        setRenderRate(active: style != .idle && style != .error)
-    }
-
-    func setLevel(_ level: Float) { renderer.level = level }
-    func setPaused(_ paused: Bool) { isPaused = paused }
-    func bloom() { renderer.addBloom() }
-
-    /// The aurora drifts slowly enough that half the frames are indistinguishable
-    /// while nothing is being heard or said, and the shader's noise field is what
-    /// keeps the whole display at 40 fps on an A12. A turn gets the full rate back,
-    /// because the wave then follows the voice.
-    private func setRenderRate(active: Bool) {
-        preferredFramesPerSecond = active ? 60 : 30
-    }
-
     @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError() }
-}
+    required init?(coder: NSCoder) { fatalError() }
 
-private final class WaveRenderer: NSObject, MTKViewDelegate {
-    private let queue: any MTLCommandQueue
-    private let pipeline: any MTLRenderPipelineState
-    private var uniforms = WaveUniforms()
-    private var accumulatedTime: Float = 0
-    private var lastFrameTime = CACurrentMediaTime()
-
-    private var current = WaveStyle.idle
-    private var target = WaveStyle.idle
-    private var amp: Float = 0.12
-    private var smoothedLevel: Float = 0
-    private var bloomLevel: Float = 0
-    var level: Float = 0
-
-    init?(device: any MTLDevice) {
-        guard
-            let queue = device.makeCommandQueue(),
-            let library = device.makeDefaultLibrary(),
-            let vertexFn = library.makeFunction(name: "wave_vertex"),
-            let fragmentFn = library.makeFunction(name: "wave_fragment")
-        else { return nil }
-        self.queue = queue
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = vertexFn
-        descriptor.fragmentFunction = fragmentFn
-        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-        guard let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
-        self.pipeline = pipeline
-        super.init()
+    deinit {
+        loop.stop()
     }
 
-    func apply(_ style: WaveStyle) { target = style }
-
-    func addBloom() { bloomLevel = 1.0 }
-
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-        uniforms.resolution = SIMD2(Float(size.width), Float(size.height))
-    }
-
-    func draw(in view: MTKView) {
-        let now = CACurrentMediaTime()
-        var delta = Float(now - lastFrameTime)
-        lastFrameTime = now
-        if delta <= 0 || delta > 0.1 { delta = 1.0 / 60.0 }
-        accumulatedTime += delta
-
-        ease(delta: delta)
-        uniforms.colorA = current.colorA
-        uniforms.colorB = current.colorB
-        uniforms.colorAccent = current.accent
-        uniforms.amplitude = amp
-        uniforms.time = accumulatedTime
-        if uniforms.resolution == .zero {
-            uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
+    func apply(_ style: WaveStyle) {
+        loop.update {
+            $0.style = style
+            $0.rate = Self.frameRate(for: style)
         }
-
-        guard
-            let descriptor = view.currentRenderPassDescriptor,
-            let drawable = view.currentDrawable,
-            let buffer = queue.makeCommandBuffer(),
-            let encoder = buffer.makeRenderCommandEncoder(descriptor: descriptor)
-        else { return }
-
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<WaveUniforms>.stride, index: 0)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
-        buffer.present(drawable)
-        buffer.commit()
     }
 
-    private func ease(delta: Float) {
-        let colorK = 1 - exp(-delta * 3.0)
-        current.colorA += (target.colorA - current.colorA) * colorK
-        current.colorB += (target.colorB - current.colorB) * colorK
-        current.accent += (target.accent - current.accent) * colorK
-        current.baseAmplitude += (target.baseAmplitude - current.baseAmplitude) * colorK
+    func setLevel(_ level: Float) {
+        loop.update { $0.level = level }
+    }
 
-        if bloomLevel > 0 { bloomLevel = max(0, bloomLevel - delta * 2.0) }
-        smoothedLevel += (max(level, bloomLevel) - smoothedLevel) * (1 - exp(-delta * 6.0))
-        let desired = max(current.baseAmplitude, min(1.0, smoothedLevel * 1.5))
-        let rate: Float = desired > amp ? 6.5 : 2.0
-        amp += (desired - amp) * (1 - exp(-delta * rate))
+    func bloom() {
+        loop.update { $0.bloom = true }
+    }
+
+    func setPaused(_ paused: Bool, for reason: PauseReason) {
+        if paused { pauseReasons.insert(reason) } else { pauseReasons.remove(reason) }
+        let running = pauseReasons.isEmpty
+        loop.update { $0.running = running }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        setPaused(window == nil, for: .offscreen)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = CGSize(width: bounds.width * Self.renderScale, height: bounds.height * Self.renderScale)
+        guard size != drawableSize, size.width > 0, size.height > 0 else { return }
+        drawableSize = size
+        loop.update { $0.drawableSize = size }
     }
 }

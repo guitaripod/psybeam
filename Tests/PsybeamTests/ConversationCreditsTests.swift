@@ -70,6 +70,9 @@ struct ConversationCreditsTests {
         screen.conversation.noticeButton.sendActions(for: .touchUpInside)
 
         #expect(screen.conversation.presentedViewController === first)
+        #expect(screen.conversation.visualizer.pauseReasons.contains(.covered))
+        (first as? CreditStoreHost)?.onClose?()
+        #expect(!screen.conversation.visualizer.pauseReasons.contains(.covered))
         screen.window.isHidden = true
     }
 

@@ -84,6 +84,7 @@ The backend (mako) lives in `services/intelligence` of the Midgar monorepo and i
 - SpeechTranscriber covers fewer languages than Translation: on iPadOS 27 en↔es and en↔ja were downloadable, en↔fi and en↔th unsupported (2026-12-05). An unsupported pair says so and stays live.
 - Only microphone permission is needed (WWDC25 session 277); no speech-recognition usage key.
 - Hands-free checks: `PSYBEAM_DEBUG_PHRASE_PAIRS=en:es,en:fi` logs readiness, `PSYBEAM_DEBUG_MODE=phrase` switches mode, and `PSYBEAM_DEBUG_HOLDS=traveler:6,local:5` holds the buttons in turn (`LaunchOverrides`). The device must already have microphone permission.
+- The aurora draws on its own thread at one pixel per point (`WaveRenderLoop`); never drive it from the main thread again: there every frame waited for a drawable, 94% of the main thread on an iPhone XS, holding the whole UI at 40 fps (2026-12-20). It pauses for each `WaveVisualizerView.PauseReason` (background, a covering sheet, no window). Measure on a device with `PSYBEAM_DEMO=listening PSYBEAM_GPU_WATCH=10 MIDGAR_FRAME_WATCH=10` (GPU ms per frame and main-thread frames) and `PSYBEAM_DEMO=perf PSYBEAM_PERF_WALK=10 MIDGAR_FRAME_WATCH=1000` (per screen, including Settings after the app comes back underneath it).
 
 ## Reality
 

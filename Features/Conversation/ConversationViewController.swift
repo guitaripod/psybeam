@@ -240,13 +240,13 @@ final class ConversationViewController: UIViewController {
                 self?.endSessionInBackground()
                 self?.abandonPendingTurns()
                 self?.restoreBrightness()
-                self?.visualizer.setPaused(true)
+                self?.visualizer.setPaused(true, for: .background)
             }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.visualizer.setPaused(false)
+                self.visualizer.setPaused(false, for: .background)
                 self.applyMaxBrightness()
                 self.primeHaptics()
                 self.recheckMicPermission()
@@ -530,7 +530,7 @@ final class ConversationViewController: UIViewController {
     /// as it does from the language bar.
     @objc func openSettings() {
         impact.impactOccurred()
-        visualizer.setPaused(true)
+        visualizer.setPaused(true, for: .covered)
         let settings = SettingsViewController(
             viewModel: viewModel,
             credits: credits,
@@ -540,7 +540,7 @@ final class ConversationViewController: UIViewController {
         let pairBeforeSettings = viewModel.pair
         settings.onDismiss = { [weak self] in
             guard let self else { return }
-            self.visualizer.setPaused(false)
+            self.visualizer.setPaused(false, for: .covered)
             if self.viewModel.pair != pairBeforeSettings { self.setFirstRun(.done) }
             self.refreshResting()
         }

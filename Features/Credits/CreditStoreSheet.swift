@@ -93,9 +93,9 @@ extension CreditStoreSheet {
     /// height for the pack, which grows to large. Without a store (a demo capture) it opens on the pack. Nil where the
     /// app has no wallet (a test host).
     /// `configuresSheet` is false where the caller presents it full screen, since asking a hosting controller for its
-    /// sheet controller fixes it to a page sheet for good.
+    /// sheet controller fixes it to a page sheet for good. `onClose` runs once the sheet has left the screen.
     static func makeController(
-        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true
+        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true, onClose: (() -> Void)? = nil
     ) -> UIViewController? {
         guard let source = credits.source else {
             return nil
@@ -105,11 +105,23 @@ extension CreditStoreSheet {
         let sheet = CreditStoreSheet(
             store: store, source: source, opensOnPack: opensOnPack, shortfall: shortfall,
             purchased: { Task { await credits.refreshUntilPlanArrives() } })
-        let host = UIHostingController(rootView: sheet)
+        let host = CreditStoreHost(rootView: sheet)
+        host.onClose = onClose
         if configuresSheet, let controller = host.sheetPresentationController {
             controller.detents = opensOnPack ? [.medium(), .large()] : [.large()]
             controller.prefersGrabberVisible = true
         }
         return host
+    }
+}
+
+/// The store's hosting controller, which says when the sheet has left the screen.
+final class CreditStoreHost: UIHostingController<CreditStoreSheet> {
+    var onClose: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed || presentingViewController == nil else { return }
+        onClose?()
     }
 }

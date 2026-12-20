@@ -6,7 +6,9 @@ import UIKit
 /// `PSYBEAM_PERF_WALK=<dwell seconds>` in a DEBUG launch next to
 /// `PSYBEAM_DEMO=perf`. It reports the frame watch stretch under each screen's
 /// own name, dwells there long enough to read a steady state, scrolls a list
-/// once, and moves on, so one run leaves a `Frame watch` line per screen.
+/// once, and moves on, so one run leaves a `Frame watch` line per screen. Settings
+/// is also measured after the app comes back to the foreground underneath it,
+/// which once set the aurora drawing behind the sheet.
 extension ConversationViewController {
     func startPerfWalkIfNeeded() {
         guard let dwell = ProcessInfo.processInfo.environment["PSYBEAM_PERF_WALK"].flatMap(TimeInterval.init),
@@ -66,7 +68,12 @@ final class PerfWalk {
         after(0.6) { [self] in
             report("Settings")
             host.openSettings()
-            scrollList(of: host.presentedViewController, after: dwell * 0.6)
+            scrollList(of: host.presentedViewController, after: dwell * 0.3)
+            after(dwell * 0.5) { [self] in
+                report("Settings")
+                NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            }
+            after(dwell * 0.95) { [self] in report("Settings after the app came back") }
         }
     }
 

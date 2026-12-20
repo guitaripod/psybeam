@@ -118,8 +118,10 @@ extension ConversationViewController {
         let fullScreen = VerticalBar.isPresent(in: traitCollection)
         guard features.offersPurchases, presentedViewController == nil,
               let store = CreditStoreSheet.makeController(
-                credits: credits, shortfall: shortfall, configuresSheet: !fullScreen)
+                credits: credits, shortfall: shortfall, configuresSheet: !fullScreen,
+                onClose: { [weak self] in self?.visualizer.setPaused(false, for: .covered) })
         else { return }
+        visualizer.setPaused(true, for: .covered)
         presentSheet(store)
     }
 }
