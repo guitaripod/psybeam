@@ -1,44 +1,114 @@
+import MidgarCommerce
+import MidgarCommerceUI
 import MidgarCreditsUI
+import MidgarUI
 import SwiftUI
 import UIKit
 
-/// The credit store in a sheet: MidgarKit's screen under a navigation bar with the title the old store had and a Done
-/// button. `shortfall` is how many more credits an action needs, or nil when the person opened the store themselves or
-/// the failing call did not say.
+/// What Psybeam sells, in one sheet (Midgar D67): the plans first, on MidgarKit's plan paywall with its legal footer and
+/// the week chosen, and the pack of minutes that never expire one tap away. Someone who already holds a plan opens on
+/// the pack, which tops the plan up. `shortfall` is how many more minutes an action needs, or nil when the person opened
+/// the store themselves or the failing call did not say.
 struct CreditStoreSheet: View {
+    let store: MidgarStore?
     let source: any MidgarCreditStoreSource
+    let opensOnPack: Bool
     var shortfall: Int?
+    let purchased: @MainActor () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var showsPack = false
 
     var body: some View {
         NavigationStack {
-            MidgarCreditStoreView(credits: source, shortfall: shortfall, stage: CreditStoreStage.stage)
-                .navigationTitle("Get Credits")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+            Group {
+                if opensOnPack || store == nil {
+                    pack
+                } else if let store {
+                    MidgarPlanPaywall(configuration: Self.configuration, store: store) { event in
+                        guard event.isSuccess else { return }
+                        purchased()
+                        dismiss()
                     }
                 }
+            }
+            .navigationDestination(isPresented: $showsPack) { pack }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Close")) { dismiss() }
+                }
+                if !opensOnPack, store != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(String(localized: "Minute Pack")) { showsPack = true }
+                    }
+                }
+            }
         }
+    }
+
+    private var pack: some View {
+        MidgarCreditStoreView(
+            credits: source,
+            shortfall: shortfall,
+            allowanceTitles: [PsybeamPacks.planAllowanceID: String(localized: "Plan minutes")],
+            allowancesTitle: String(localized: "Your plan"),
+            unit: .minutes,
+            stage: CreditStoreStage.stage
+        )
+        .navigationTitle(String(localized: "Minutes"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The plan paywall: the week first, because a trip is what most people buy for, and the month for someone who
+    /// travels often or lives abroad. Every number on it is the plan table's. The pitch is a headline and two benefits,
+    /// so both plans stay above the fold on an iPhone.
+    static var configuration: MidgarPlanPaywallConfiguration {
+        MidgarPlanPaywallConfiguration(
+            productIDs: PsybeamPacks.planProductIDs,
+            links: MidgarPaywallLinks(termsOfUse: Links.termsOfUse, privacyPolicy: Links.privacyPolicy),
+            hero: MidgarPaywallHero(
+                title: String(localized: "Talk with anyone"),
+                artwork: .stage(CreditStoreStage.stage),
+                features: [
+                    MidgarPaywallFeature(
+                        symbol: "waveform", title: String(localized: "Live voice translation"),
+                        detail: String(localized: "You speak, they hear you in their language")),
+                    MidgarPaywallFeature(
+                        symbol: "clock.arrow.circlepath", title: String(localized: "Minutes that refill"),
+                        detail: String(localized: "\(PsybeamPacks.week.minutes) a week for a trip, or \(PsybeamPacks.month.minutes) a month")),
+                ]),
+            featuredProductID: PsybeamPacks.week.productID,
+            accent: MidgarColor(lightHex: 0x5B4BE0, darkHex: 0x7C5CFF),
+            promisesTrialReminder: false,
+            planNames: [
+                PsybeamPacks.week.productID: String(localized: "Week · \(PsybeamPacks.week.minutes) minutes"),
+                PsybeamPacks.month.productID: String(localized: "Month · \(PsybeamPacks.month.minutes) minutes"),
+            ],
+            offersCodeRedemption: true)
     }
 }
 
 extension CreditStoreSheet {
-    /// The sheet as UIKit presents it: a hosting controller that opens at medium height and grows to large. Nil where
-    /// the app has no wallet (a test host). `configuresSheet` is false where the caller presents it full screen, since
-    /// asking a hosting controller for its sheet controller fixes it to a page sheet for good.
+    /// The sheet as UIKit presents it: a hosting controller that opens at large height for the plans and at medium
+    /// height for the pack, which grows to large. Without a store (a demo capture) it opens on the pack. Nil where the
+    /// app has no wallet (a test host).
+    /// `configuresSheet` is false where the caller presents it full screen, since asking a hosting controller for its
+    /// sheet controller fixes it to a page sheet for good.
     static func makeController(
         credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true
     ) -> UIViewController? {
         guard let source = credits.source else {
             return nil
         }
-        let host = UIHostingController(rootView: CreditStoreSheet(source: source, shortfall: shortfall))
-        if configuresSheet, let sheet = host.sheetPresentationController {
-            sheet.detents = [.medium(), .large()]
-            sheet.prefersGrabberVisible = true
+        let store = PsybeamMidgar.shared.store
+        let opensOnPack = credits.hasPlan || store == nil
+        let sheet = CreditStoreSheet(
+            store: store, source: source, opensOnPack: opensOnPack, shortfall: shortfall,
+            purchased: { Task { await credits.refreshUntilPlanArrives() } })
+        let host = UIHostingController(rootView: sheet)
+        if configuresSheet, let controller = host.sheetPresentationController {
+            controller.detents = opensOnPack ? [.medium(), .large()] : [.large()]
+            controller.prefersGrabberVisible = true
         }
         return host
     }

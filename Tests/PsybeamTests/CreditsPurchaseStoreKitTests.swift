@@ -40,6 +40,15 @@ extension GatewayBacked {
             .deletingLastPathComponent()
             .appendingPathComponent("Products.storekit")
 
+        /// Buys a product through the store as the plan paywall does, confirmed in the test host's window scene.
+        @MainActor
+        private static func purchase(_ productID: String, in store: MidgarStore) async throws -> MidgarReceiptResult {
+            guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+                throw MidgarStoreError.unsupportedPlatform
+            }
+            return try await store.purchaseReceipt(productID, confirmIn: scene)
+        }
+
         private func makeHarness(purchasing override: (any MidgarCreditsPurchasing)? = nil) throws -> Harness {
             let session = try SKTestSession(contentsOf: Self.configurationURL)
             session.resetToDefaultState()
@@ -66,7 +75,7 @@ extension GatewayBacked {
             return Harness(store: store, credits: credits, model: CreditsModel(source: credits), session: session, directory: directory)
         }
 
-        @Test func theConfigurationFileSellsExactlyTheThreePacksAtTheirPrices() throws {
+        @Test func theConfigurationFileSellsTheThreePacksAndTheTwoPlansAtTheirPrices() throws {
             let file = try JSONDecoder().decode(StoreKitFile.self, from: Data(contentsOf: Self.configurationURL))
             let sold = Dictionary(uniqueKeysWithValues: file.products.map { ($0.productID, $0) })
 
@@ -78,27 +87,52 @@ extension GatewayBacked {
             #expect(sold["com.guitaripod.psybeam.credits.small"]?.referenceName == "Small")
             #expect(sold["com.guitaripod.psybeam.credits.medium"]?.referenceName == "Medium")
             #expect(sold["com.guitaripod.psybeam.credits.large"]?.referenceName == "Large")
+            let plans = Dictionary(uniqueKeysWithValues: file.subscriptionGroups.flatMap(\.subscriptions).map { ($0.productID, $0) })
+            #expect(file.subscriptionGroups.count == 1)
+            #expect(Set(plans.keys) == Set(PsybeamPacks.planProductIDs))
+            #expect(plans[PsybeamPacks.week.productID]?.displayPrice == "9.99")
+            #expect(plans[PsybeamPacks.week.productID]?.recurringSubscriptionPeriod == "P1W")
+            #expect(plans[PsybeamPacks.month.productID]?.displayPrice == "29.99")
+            #expect(plans[PsybeamPacks.month.productID]?.recurringSubscriptionPeriod == "P1M")
+            #expect(plans[PsybeamPacks.month.productID]?.groupNumber == 1)
+            #expect(plans[PsybeamPacks.week.productID]?.groupNumber == 2)
         }
 
         @Test func thePackTableMatchesMakosCatalog() {
             #expect(PsybeamPacks.all.map(\.id) == ["small", "medium", "large"])
             #expect(PsybeamPacks.all.map(\.credits) == [45, 120, 300])
             #expect(PsybeamPacks.all.allSatisfy { $0.productID == "com.guitaripod.psybeam.credits." + $0.id })
-            #expect(PsybeamPacks.creditsConfiguration().productIDs == PsybeamPacks.productIDs)
-            #expect(PsybeamPacks.storeConfiguration().productIDs == PsybeamPacks.productIDs)
-            #expect(PsybeamPacks.storeConfiguration().entitlementsByProduct.isEmpty)
+            #expect(PsybeamPacks.creditsConfiguration().productIDs == [PsybeamPacks.small.productID])
+            #expect(PsybeamPacks.storeConfiguration().productIDs == PsybeamPacks.planProductIDs + PsybeamPacks.productIDs)
+            #expect(PsybeamPacks.storeConfiguration().entitlementsByProduct == [
+                "com.guitaripod.psybeam.plan.week": "plan", "com.guitaripod.psybeam.plan.month": "plan",
+            ])
+            #expect(PsybeamPacks.plans.map(\.minutes) == [120, 400])
             #expect(PsybeamPacks.storeConfiguration().mode == .purchases)
             #expect(PsybeamPacks.storeConfiguration().appID == "psybeam")
         }
 
-        @Test func theOffersAreTheThreePacksWithStoreKitsPrices() async throws {
+        @Test func theOnlyPackOfferedIsSmallAtStoreKitsPrice() async throws {
             let harness = try makeHarness()
 
             let offers = try await harness.credits.offers()
 
-            #expect(offers.map(\.pack.id) == ["small", "medium", "large"])
-            #expect(offers.map(\.product.displayPrice) == ["$4.99", "$9.99", "$19.99"])
-            #expect(offers.map(\.product.displayName) == ["Small", "Medium", "Large"])
+            #expect(offers.map(\.pack.id) == ["small"])
+            #expect(offers.map(\.product.displayPrice) == ["$4.99"])
+            #expect(offers.map(\.product.displayName) == ["Small"])
+            await harness.stop()
+        }
+
+        @Test func buyingTheWeekGrantsThePlanEntitlement() async throws {
+            let harness = try makeHarness()
+            #expect(!(await harness.store.isEntitled(to: PsybeamPacks.planEntitlement)))
+
+            let result = try await Self.purchase(PsybeamPacks.week.productID, in: harness.store)
+
+            if case .purchased = result {} else { Issue.record("the week was not bought: \(result)") }
+            #expect(await eventually { await harness.store.isEntitled(to: PsybeamPacks.planEntitlement) })
+            let bought = harness.session.allTransactions().filter { $0.productIdentifier == PsybeamPacks.week.productID }
+            #expect(bought.count == 1)
             await harness.stop()
         }
 
@@ -284,5 +318,17 @@ private nonisolated struct StoreKitFile: Decodable {
         let type: String
     }
 
+    struct Subscription: Decodable {
+        let productID: String
+        let displayPrice: String
+        let recurringSubscriptionPeriod: String
+        let groupNumber: Int
+    }
+
+    struct Group: Decodable {
+        let subscriptions: [Subscription]
+    }
+
     let products: [Item]
+    let subscriptionGroups: [Group]
 }

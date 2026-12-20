@@ -21,7 +21,7 @@ nonisolated struct DemoCreditsSource: MidgarCreditStoreSource {
     }
 
     func offers() async throws -> [MidgarCreditsOffer] {
-        PsybeamPacks.all.compactMap { pack in
+        PsybeamPacks.offered.compactMap { pack in
             Self.storeListing[pack.id].map { name, price in
                 MidgarCreditsOffer(
                     pack: pack,
@@ -40,9 +40,7 @@ nonisolated struct DemoCreditsSource: MidgarCreditStoreSource {
     }
 
     private static let storeListing = [
-        PsybeamPacks.small.id: ("Small", "$4.99"),
-        PsybeamPacks.medium.id: ("Medium", "$9.99"),
-        PsybeamPacks.large.id: ("Large", "$19.99")
+        PsybeamPacks.small.id: ("Small", "$4.99")
     ]
 
     private static var fixedBalance: MidgarCreditsBalance {

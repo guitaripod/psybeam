@@ -64,7 +64,59 @@
     "_storefront" : "USA",
     "_storeKitErrors" : []
   },
-  "subscriptionGroups" : [],
+  "subscriptionGroups" : [
+    {
+      "id" : "B5E4A010",
+      "localizations" : [],
+      "name" : "Psybeam Plans",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "9.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "B5E4A011",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "120 minutes of live voice translation every week.",
+              "displayName" : "Psybeam Weekly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.guitaripod.psybeam.plan.week",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "Psybeam Weekly",
+          "subscriptionGroupID" : "B5E4A010",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "29.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "B5E4A012",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "400 minutes of live voice translation every month.",
+              "displayName" : "Psybeam Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.guitaripod.psybeam.plan.month",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Psybeam Monthly",
+          "subscriptionGroupID" : "B5E4A010",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
   "version" : {
     "major" : 4,
     "minor" : 0

@@ -72,9 +72,10 @@ The backend (mako) lives in `services/intelligence` of the Midgar monorepo and i
 ## Cost and billing (D56, 1.3.0)
 
 - **Billing by the second.** Settle sends `seconds_used` (talk time) and `connected_seconds` (how long the OpenAI connection was open). mako carries the talk time per person in `realtime_carry` and charges a whole credit each time it makes 60 s; the response's `carry_seconds` is mirrored in `AppSettings.talkCarrySeconds`. Builds before 1.3.0 send `minutes_used` and are billed as before.
-- **Idle legs hang up.** Only the traveler leg warms when the screen opens; the local leg warms when a traveler turn ends. Either leg hangs up after `TranslationLeg.idleHangUp` (30 s) without a hold, and a tap anywhere re-warms (`ConversationViewModel.nudge()`). Before this, both legs stayed open for as long as the screen was up, about 15 connected minutes per spoken minute.
+- **Idle legs hang up.** Only the traveler leg warms when the screen opens; the local leg warms when a traveler turn ends. Either leg hangs up after `TranslationLeg.defaultIdleHangUp` (12 s since D67; 30 s before) without a hold, and a tap anywhere re-warms (`ConversationViewModel.nudge()`). Before 1.3.0 both legs stayed open for as long as the screen was up, about 15 connected minutes per spoken minute; at 30 s it was about 3.25 (December 2026).
 - **No orphan sessions.** Every minted session is kept in `AppSettings.pendingSessions` until a 200 or 404 settle; backgrounding settles inside a background task, and launch settles whatever is left with 0/0. mako sweeps reservations after 65 minutes.
-- **Books and ceiling.** Each settle counts the connected seconds at $0.037 a minute in `provider_spend` under `openai` and `openai:psybeam`; mako refuses new sessions (429) once a day's share reaches `apps.realtime_daily_micro_usd` ($5 for Psybeam).
+- **Books and ceiling.** Each settle counts the connected seconds at $0.037 a minute in `provider_spend` under `openai` and `openai:psybeam`; mako refuses new sessions (429) once a day's share reaches `apps.realtime_daily_micro_usd` ($20 for Psybeam since D67, $5 before).
+- **Plans (D67).** A start claims a minute of the person's plan before it reserves a credit; the session row keeps `plan_period`, settle releases the unused guard minute, takes the extra talk from the plan and charges any overflow in credits, and the sweep gives an orphan's plan minutes back. A plan period is the subscription's original transaction and expiry, so a renewal starts a fresh count.
 
 ## Phrase mode (D56, 1.3.0, iOS 26+)
 

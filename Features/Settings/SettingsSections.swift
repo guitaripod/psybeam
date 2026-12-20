@@ -1,6 +1,9 @@
 import AVFoundation
+import MidgarCore
+import MidgarCredits
 import MidgarUI
 import PsybeamCore
+import StoreKit
 import UIKit
 
 extension SettingsViewController {
@@ -80,14 +83,40 @@ extension SettingsViewController {
         let remaining = MidgarSettingsRow.info(
             id: "minutes", title: String(localized: "Minutes remaining"), detail: minutesDetail(),
             systemImage: "waveform")
+        var rows = [remaining]
+        if let plan = credits.plan {
+            rows.append(MidgarSettingsRow.custom(
+                id: "plan", title: String(localized: "Your plan"), subtitle: periodEnd(of: plan),
+                detail: String(localized: "\(plan.remaining) of \(plan.limit) min"), systemImage: "clock.arrow.circlepath"
+            ) { [weak self] in self?.manageSubscriptions() })
+        }
         let buy = MidgarSettingsRow.custom(
-            id: "buy", title: String(localized: "Buy minutes"), systemImage: "creditcard.fill"
+            id: "buy", title: credits.hasPlan ? String(localized: "Buy minutes") : String(localized: "Get a plan"),
+            systemImage: "creditcard.fill"
         ) { [weak self] in self?.openStore() }
-        return [remaining, buy]
+        rows.append(buy)
+        return rows
     }
 
     private func minutesDetail() -> String {
         String(localized: "\(credits.balance) min")
+    }
+
+    /// When the plan's current period ends, which is when a renewal brings its minutes back.
+    private func periodEnd(of plan: MidgarCreditsAllowance) -> String? {
+        plan.resetsAt.map { String(localized: "This period ends \($0.formatted(.dateTime.month(.abbreviated).day()))") }
+    }
+
+    /// The App Store's own subscription page, where the plan is changed or cancelled.
+    private func manageSubscriptions() {
+        guard let scene = view.window?.windowScene else { return }
+        Task {
+            do {
+                try await AppStore.showManageSubscriptions(in: scene)
+            } catch {
+                MidgarLog.notice("manage subscriptions failed: \(error)", category: .ui)
+            }
+        }
     }
 
     private func privacyRows() -> [MidgarSettingsRow] {

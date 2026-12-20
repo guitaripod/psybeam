@@ -65,6 +65,41 @@ struct CreditsModelTests {
         subscription.cancel()
     }
 
+    @Test func aPlansMinutesAddToTheCreditsAndOtherAllowancesDoNot() async {
+        let wallet = ScriptedWallet(credits: 4)
+        let renews = Date(timeIntervalSince1970: 1_800_600_000)
+        await wallet.set(allowances: [
+            MidgarCreditsAllowance(id: "reading.v2", remaining: 50, limit: 50, resetsAt: nil),
+            MidgarCreditsAllowance(id: PsybeamPacks.planAllowanceID, remaining: 117, limit: 120, resetsAt: renews),
+        ])
+        let model = CreditsModel(source: wallet)
+
+        #expect(await model.refresh() == 121)
+        #expect(model.balance == 121)
+        #expect(model.credits == 4)
+        #expect(model.hasPlan)
+        #expect(model.plan?.limit == 120)
+        #expect(model.plan?.resetsAt == renews)
+    }
+
+    @Test func aPlanThatEndsLeavesTheCreditsAndTellsTheScreens() async {
+        let wallet = ScriptedWallet(credits: 10)
+        await wallet.set(allowances: [MidgarCreditsAllowance(id: PsybeamPacks.planAllowanceID, remaining: 0, limit: 400, resetsAt: nil)])
+        let model = CreditsModel(source: wallet)
+        var seen: [Int] = []
+        let subscription = model.balanceChanges.sink { seen.append($0) }
+
+        await model.refresh()
+        #expect(model.hasPlan)
+        await wallet.set(allowances: [])
+        await model.refresh()
+
+        #expect(!model.hasPlan)
+        #expect(model.balance == 10)
+        #expect(seen == [10, 10])
+        subscription.cancel()
+    }
+
     @Test func theLowBalanceThresholdStaysFive() {
         #expect(CreditsModel.lowBalanceThreshold == 5)
     }

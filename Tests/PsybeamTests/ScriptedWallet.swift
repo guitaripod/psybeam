@@ -7,6 +7,7 @@ actor ScriptedWallet: MidgarCreditStoreSource {
     struct Offline: Error {}
 
     private var credits: Int
+    private var allowances: [MidgarCreditsAllowance] = []
     private var fails = false
     private(set) var reads = 0
     private let stream: AsyncStream<MidgarCreditsEvent>
@@ -24,6 +25,10 @@ actor ScriptedWallet: MidgarCreditStoreSource {
     func set(credits: Int, failing: Bool = false) {
         self.credits = credits
         fails = failing
+    }
+
+    func set(allowances: [MidgarCreditsAllowance]) {
+        self.allowances = allowances
     }
 
     func emit(_ event: MidgarCreditsEvent) {
@@ -46,7 +51,7 @@ actor ScriptedWallet: MidgarCreditStoreSource {
     func events() async -> AsyncStream<MidgarCreditsEvent> { stream }
 
     private var balanceValue: MidgarCreditsBalance {
-        MidgarCreditsBalance(credits: credits, updatedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        MidgarCreditsBalance(credits: credits, updatedAt: Date(timeIntervalSince1970: 1_800_000_000), allowances: allowances)
     }
 }
 

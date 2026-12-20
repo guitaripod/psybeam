@@ -28,6 +28,12 @@ final class TranslationLeg {
     private(set) var mode: ConversationMode
     private let settleInterval: Duration
     private let idleHangUp: Duration
+
+    /// How long an open connection waits for a hold before it hangs up. The provider bills every connected second and
+    /// a person is billed only for talk, so each idle second is paid by the plan or pack (Midgar D67: 30 s made about
+    /// 3.25 connected seconds per talked one in December 2026). Twelve seconds still covers the pause before a reply,
+    /// and a later hold reconnects.
+    nonisolated static let defaultIdleHangUp: Duration = .seconds(12)
     private var idleTask: Task<Void, Never>?
     private var connected = false
     private var holding = false
@@ -48,7 +54,7 @@ final class TranslationLeg {
         pair: LanguagePair,
         mode: ConversationMode = .live,
         settleInterval: Duration = .milliseconds(1200),
-        idleHangUp: Duration = .seconds(30)
+        idleHangUp: Duration = TranslationLeg.defaultIdleHangUp
     ) {
         self.liveCall = call
         self.phraseCall = phraseCall
