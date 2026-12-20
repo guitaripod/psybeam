@@ -3,6 +3,7 @@ import MidgarCommerce
 import MidgarCore
 import MidgarCredits
 import MidgarPortal
+import MidgarUI
 
 /// The composition root of everything Psybeam shares with the other Midgar apps: the Midgar ID, the gateway client
 /// built on it, the credit store and wallet, the anonymous signals client and the gateway address of mako. One instance lives for the whole
@@ -109,6 +110,7 @@ nonisolated final class PsybeamMidgar: Sendable {
             MidgarLog.info("Midgar services not started: test host or demo", category: .account)
             return
         }
+        MidgarCrashReplyBanner.install()
         MidgarSignals.configure(configuration: MidgarHTTPConfiguration(appID: Self.appID))
         let identity = identity
         Task {
