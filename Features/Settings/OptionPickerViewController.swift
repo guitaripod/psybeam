@@ -10,7 +10,7 @@ final class OptionPickerViewController: UITableViewController {
     }
 
     private let options: [Option]
-    private let selectedID: String
+    private var selectedID: String
     private let onSelect: (String) -> Void
 
     init(title: String, options: [Option], selectedID: String, onSelect: @escaping (String) -> Void) {
@@ -55,7 +55,14 @@ final class OptionPickerViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        onSelect(options[indexPath.row].id)
+        let chosen = options[indexPath.row].id
+        if chosen != selectedID { UISelectionFeedbackGenerator().selectionChanged() }
+        selectedID = chosen
+        for cell in tableView.visibleCells {
+            guard let row = tableView.indexPath(for: cell)?.row else { continue }
+            cell.accessoryType = options[row].id == chosen ? .checkmark : .none
+        }
+        onSelect(chosen)
         navigationController?.popViewController(animated: true)
     }
 

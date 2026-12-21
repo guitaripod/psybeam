@@ -179,11 +179,22 @@ private final class DestinationFadeView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
-        gradient.colors = [
-            UIColor.systemGroupedBackground.withAlphaComponent(0).cgColor,
-            UIColor.systemGroupedBackground.cgColor,
-        ]
         layer.addSublayer(gradient)
+        matchBackground()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self]) { (view: Self, _) in
+            view.matchBackground()
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        matchBackground()
+    }
+
+    /// A layer keeps the colour it was given, so the fade is mixed again whenever the sheet's own background changes.
+    private func matchBackground() {
+        let ground = UIColor.systemGroupedBackground.resolvedColor(with: traitCollection)
+        gradient.colors = [ground.withAlphaComponent(0).cgColor, ground.cgColor]
     }
 
     @available(*, unavailable)

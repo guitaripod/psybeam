@@ -56,14 +56,14 @@ final class ConsentViewController: UIViewController {
 
         let title = UILabel()
         title.text = String(localized: "Translation by OpenAI")
-        title.font = .systemFont(ofSize: 28, weight: .bold)
+        setScaledFont(of: title, size: 28, weight: .bold, style: .title1)
         title.textColor = .label
         title.textAlignment = .center
         title.numberOfLines = 0
 
         let body = UILabel()
         body.text = String(localized: "To translate, the microphone audio of your conversation is streamed in real time to OpenAI — our cloud translation provider — and the translation is spoken back to you. The audio is sent directly to OpenAI and never passes through our servers. See OpenAI’s privacy terms and our Privacy Policy for how they handle it.\n\nYour conversation transcript stays on this device. The person you speak with is translated by OpenAI the same way.")
-        body.font = .systemFont(ofSize: 16)
+        setScaledFont(of: body, size: 16, weight: .regular, style: .body)
         body.textColor = .secondaryLabel
         body.numberOfLines = 0
         body.textAlignment = .center
@@ -80,20 +80,20 @@ final class ConsentViewController: UIViewController {
         config.cornerStyle = .large
         config.baseBackgroundColor = brand
         config.baseForegroundColor = .white
-        config.attributedTitle = AttributedString(String(localized: "Agree & Continue"), attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .semibold)]))
+        config.attributedTitle = AttributedString(String(localized: "Agree & Continue"), attributes: AttributeContainer([.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .semibold), maximumPointSize: 26)]))
         config.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20)
         agree.configuration = config
         agree.addTarget(self, action: #selector(agreePressed), for: .touchUpInside)
 
         let decline = UIButton(type: .system)
         decline.setTitle(String(localized: "Not now"), for: .normal)
-        decline.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        decline.titleLabel?.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .medium), maximumPointSize: 26)
         decline.tintColor = .secondaryLabel
         decline.addTarget(self, action: #selector(declinePressed), for: .touchUpInside)
 
         let footnote = UILabel()
         footnote.text = String(localized: "You can withdraw consent anytime in Settings.")
-        footnote.font = .systemFont(ofSize: 13)
+        setScaledFont(of: footnote, size: 13, weight: .regular, style: .footnote)
         footnote.textColor = .tertiaryLabel
         footnote.textAlignment = .center
         footnote.numberOfLines = 0
@@ -160,6 +160,14 @@ final class ConsentViewController: UIViewController {
             preferredWidth(of: buttons, within: view.safeAreaLayoutGuide.widthAnchor, inset: 48),
             buttons.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
         ])
+    }
+
+    /// The disclosure scrolls, so it can follow the text size all the way; what stays pinned beneath it stops sooner.
+    private func setScaledFont(of label: UILabel, size: CGFloat, weight: UIFont.Weight, style: UIFont.TextStyle) {
+        let font = UIFont.systemFont(ofSize: size, weight: weight)
+        let metrics = UIFontMetrics(forTextStyle: style)
+        label.font = style == .footnote ? metrics.scaledFont(for: font, maximumPointSize: 20) : metrics.scaledFont(for: font)
+        label.adjustsFontForContentSizeCategory = true
     }
 
     /// Fills the container less its side margins until the readable width
