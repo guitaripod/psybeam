@@ -61,7 +61,7 @@ extension ConversationViewController: DemoStage {
         talkButton(for: speaker).setActive(true)
         beginHold(speaker)
         handleText("", speaker: speaker)
-        sourceLabel.text = ""
+        showSource("")
         render(legState: .listening(turn: speaker, level: 0), speaker: speaker)
     }
 
@@ -76,7 +76,7 @@ extension ConversationViewController: DemoStage {
     }
 
     func demoSource(_ text: String) {
-        sourceLabel.text = text
+        showSource(text)
     }
 
     func demoState(_ state: TranslationState, speaker: Side) {
@@ -88,7 +88,7 @@ extension ConversationViewController: DemoStage {
     }
 
     func demoLevel(_ level: Float) {
-        visualizer.setLevel(level)
+        showLevel(level)
     }
 
     func demoTurnFinished(_ speaker: Side) {

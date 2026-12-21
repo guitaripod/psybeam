@@ -15,11 +15,11 @@ final class ConversationViewController: UIViewController {
     let captionCard = CaptionCardView()
     let transcriptRail = TranscriptView(showsHeader: true)
     var turns: [ConversationTurn] = []
-    let statusLabel = UILabel()
-    let promptLabel = UILabel()
-    let translatedLabel = UILabel()
-    let sourceLabel = UILabel()
-    let coachLabel = UILabel()
+    let statusLabel = StageLabel()
+    let promptLabel = StageLabel()
+    let translatedLabel = StageLabel()
+    let sourceLabel = StageLabel()
+    let coachLabel = StageLabel()
     let consentButton = UIButton(type: .system)
     /// Lifts the "not now" explanation until its button clears the cloud badge
     /// and the talk buttons, as it must at the largest text sizes on small
@@ -48,12 +48,14 @@ final class ConversationViewController: UIViewController {
     let controlColumn = UILayoutGuide()
     var appliedPlan: ConversationLayoutPlan?
     var plannedSize = CGSize.zero
-    lazy var captionCenter = makeCaptionCenter()
-    lazy var promptCenter = promptLabel.centerYAnchor.constraint(equalTo: convoRoot.centerYAnchor, constant: -158)
+    lazy var captionCenter = makeCaptionCenter(for: translatedLabel)
+    lazy var promptCenter = makeCaptionCenter(for: promptLabel)
     lazy var buttonRowHeight = buttonRow.heightAnchor.constraint(equalToConstant: ConversationLayoutPlan.defaultButtonHeight)
     lazy var railWidth = transcriptRail.widthAnchor.constraint(equalToConstant: 0)
-    lazy var cardTopAtStatus = captionCard.topAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -22)
-    lazy var cardTopAtPrompt = captionCard.topAnchor.constraint(equalTo: promptLabel.topAnchor, constant: -24)
+    lazy var cardTop = captionCard.topAnchor.constraint(equalTo: statusLabel.topAnchor, constant: Self.cardTopWithoutStatus)
+    lazy var translationHeroConstraints = heroConstraints(around: translatedLabel)
+    lazy var promptHeroConstraints = heroConstraints(around: promptLabel)
+    var captionHero = CaptionHero.translation
     lazy var languageBarCenterX = makeLanguageBarCenterX()
     lazy var captionColumnConstraints = (
         captionColumn.leftAnchor.constraint(equalTo: convoRoot.leftAnchor),
@@ -81,10 +83,17 @@ final class ConversationViewController: UIViewController {
     let notify = UINotificationFeedbackGenerator()
     let earcon = Earcon()
     var savedBrightness: CGFloat?
-    var travelerText = ""
-    var localText = ""
-    var displayAudience: Side = .traveler
-    var translationAudience: Side = .traveler
+    var brightnessRamp: Task<Void, Never>?
+    /// Who the caption faces.
+    var captionReader: Side = .traveler
+    /// The caption when it is the app's own words and not a translation.
+    var restingCaption: NSAttributedString?
+    /// What the turn being spoken has been heard to say, and the line that belongs to the translation on screen.
+    var heardText = ""
+    var captionSource = ""
+    var shownStatus = ""
+    var shownCoachLine: NSAttributedString?
+    var awaitedWords: Task<Void, Never>?
     var hasTranslation = false
     var turnProducedText = false
     var heldSide: Side?
@@ -119,6 +128,7 @@ final class ConversationViewController: UIViewController {
         MidgarSignals.noteScreen("conversation")
         applyMaxBrightness()
         primeHaptics()
+        if visualizer.alpha < 1 { Motion.fade(duration: 0.6) { self.visualizer.alpha = 1 } }
         if needsDestinationOnAppear {
             needsDestinationOnAppear = false
             presentDestinationPicker()
@@ -136,31 +146,17 @@ final class ConversationViewController: UIViewController {
         notify.prepare()
     }
 
-    func applyMaxBrightness() {
-        guard AppSettings.keepScreenBright else {
-            restoreBrightness()
-            return
-        }
-        let screen = view.window?.windowScene?.screen
-        if savedBrightness == nil { savedBrightness = screen?.brightness }
-        screen?.brightness = 1.0
-        UIApplication.shared.isIdleTimerDisabled = true
-    }
-
-    func restoreBrightness() {
-        if let savedBrightness {
-            view.window?.windowScene?.screen.brightness = savedBrightness
-            self.savedBrightness = nil
-        }
-        UIApplication.shared.isIdleTimerDisabled = false
-    }
-
     /// With consent already given, the session starts now, unless the
     /// destination picker is still owed: then it starts once a destination is
     /// set, so warm-up never mints a session in a language about to change.
+    ///
+    /// The screen is night whatever the appearance, so its glass and menus are the dark ones: the light ones turn to grey
+    /// slabs over the aurora. The sheets it presents keep the person's own appearance.
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = WaveVisualizerView.ground
+        view.overrideUserInterfaceStyle = .dark
+        visualizer.alpha = 0
         layoutVisualizer()
         layoutConvo()
         bind()
@@ -213,7 +209,7 @@ final class ConversationViewController: UIViewController {
         viewModel.travelerLeg.sourcePublisher
             .merge(with: viewModel.localLeg.sourcePublisher)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] source in self?.sourceLabel.text = source }
+            .sink { [weak self] source in self?.showSource(source) }
             .store(in: &cancellables)
         viewModel.travelerLeg.finishedPublisher.map { Side.traveler }
             .merge(with: viewModel.localLeg.finishedPublisher.map { Side.local })
@@ -226,7 +222,7 @@ final class ConversationViewController: UIViewController {
             .store(in: &cancellables)
         viewModel.amplitudePublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] level in self?.visualizer.setLevel(level) }
+            .sink { [weak self] level in self?.showLevel(level) }
             .store(in: &cancellables)
         location.detected
             .receive(on: DispatchQueue.main)
@@ -304,6 +300,7 @@ final class ConversationViewController: UIViewController {
         case .offline:
             visualizer.apply(.error)
             setStatus(String(localized: "NO CONNECTION"), color: errorRed)
+            warnByTouch()
         case .languagesMissing:
             visualizer.apply(.idle)
             setStatus("", color: .clear)
@@ -316,9 +313,11 @@ final class ConversationViewController: UIViewController {
         case .error(.unsupportedLanguage):
             visualizer.apply(.error)
             setStatus(String(localized: "LANGUAGE NOT SUPPORTED"), color: errorRed)
+            warnByTouch()
         case .error:
             visualizer.apply(.error)
             setStatus(String(localized: "HOLD TO RETRY"), color: errorRed)
+            warnByTouch()
         case .idle:
             visualizer.apply(.idle)
             setStatus("", color: .clear)
@@ -327,52 +326,10 @@ final class ConversationViewController: UIViewController {
         }
     }
 
-    func setStatus(_ text: String, color: UIColor) {
-        UIView.transition(with: statusLabel, duration: 0.2, options: .transitionCrossDissolve) {
-            self.statusLabel.text = text
-            self.statusLabel.textColor = color
-        }
-    }
-
-    /// While a turn is opening, `text` arrives empty — that's the cue to invite the
-    /// upcoming speaker in *their own* language (in `promptLabel`) while the prior
-    /// turn stays readable, only ghosted, so you can re-read their reply as you
-    /// reach to answer. The first real delta restores the caption and hides the
-    /// prompt. The prompt language is the *recorded* language, not the device locale.
-    func handleText(_ text: String, speaker: Side) {
-        if speaker == .traveler { travelerText = text } else { localText = text }
-        let spokenLanguage = speaker == .traveler ? displayedPair.traveler : displayedPair.local
-        let audience: Side = text.isEmpty ? speaker : speaker.other
-        setAudience(audience)
-        if text.isEmpty {
-            promptLabel.text = Self.speakPrompt(for: spokenLanguage)
-            promptLabel.textColor = speaker == .traveler ? travelerAccent : localAccent
-            followPromptWithCard(true)
-            UIView.animate(withDuration: 0.25) {
-                self.promptLabel.alpha = 1
-                self.translatedLabel.alpha = 0
-            }
-        } else {
-            hasTranslation = true
-            turnProducedText = true
-            translationAudience = audience
-            translatedLabel.attributedText = nil
-            translatedLabel.textColor = .white
-            translatedLabel.font = captionFont
-            translatedLabel.text = text
-            followPromptWithCard(false)
-            UIView.animate(withDuration: 0.2) {
-                self.promptLabel.alpha = 0
-                self.translatedLabel.alpha = 1
-            }
-        }
-    }
-
-    /// The card wraps whichever words are showing: the invitation while a turn
-    /// opens, then the translation and its source.
-    func followPromptWithCard(_ following: Bool) {
-        cardTopAtPrompt.priority = following ? .required : .defaultLow
-        cardTopAtStatus.priority = following ? .defaultLow : .required
+    /// A failed hold is felt as well as seen, since the phone may be turned to the other person when it happens.
+    func warnByTouch() {
+        notify.notificationOccurred(.error)
+        notify.prepare()
     }
 
     var captionFont: UIFont {
@@ -425,8 +382,6 @@ final class ConversationViewController: UIViewController {
         applyLayoutPlan()
     }
 
-    static let promptAboveCaption: CGFloat = 118
-
     /// Returns whether the hold started. A press without consent re-presents
     /// the consent sheet, the first press asks for the microphone, and one with
     /// the microphone denied shows how to fix it; none of them lights the
@@ -466,6 +421,11 @@ final class ConversationViewController: UIViewController {
         quietTask?.cancel()
         quietTask = nil
         ReviewPrompt.holdBegan()
+        if awaitedWords != nil {
+            awaitedWords?.cancel()
+            awaitedWords = nil
+            pendingTurns.removeAll()
+        }
         heldSide = speaker
         turnProducedText = false
         pendingTurns.insert(speaker)
@@ -473,13 +433,14 @@ final class ConversationViewController: UIViewController {
     }
 
     func endHold() {
-        let speaker = heldSide
+        guard let speaker = heldSide else { return }
         heldSide = nil
+        showLevel(0)
         if turnProducedText {
             refreshCoach()
         } else {
-            if let speaker { pendingTurns.remove(speaker) }
-            restoreResting()
+            refreshCoach()
+            awaitWords(of: speaker)
         }
     }
 
@@ -488,6 +449,11 @@ final class ConversationViewController: UIViewController {
     /// waiting on it forever.
     func abandonPendingTurns() {
         pendingTurns.removeAll()
+        if awaitedWords != nil {
+            awaitedWords?.cancel()
+            awaitedWords = nil
+            restoreResting()
+        }
         refreshCoach()
     }
 
@@ -503,14 +469,7 @@ final class ConversationViewController: UIViewController {
         setFirstRun(firstRun.after(turnBy: speaker))
         refreshCoach()
         if before != .done, firstRun == .done { scheduleLocationOffer() }
-        let base = translatedLabel.transform
-        UIView.animate(withDuration: 0.14, animations: {
-            self.translatedLabel.transform = base.scaledBy(x: 1.035, y: 1.035)
-        }, completion: { _ in
-            UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0.4) {
-                self.translatedLabel.transform = base
-            }
-        })
+        settleCaption()
     }
 
     /// Keeps the finished exchange for the transcript. The caption is what the
@@ -518,7 +477,7 @@ final class ConversationViewController: UIViewController {
     /// history reads like the pair of lines the screen shows live.
     func recordTurn(_ speaker: Side) {
         let read = translatedLabel.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let said = sourceLabel.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let said = captionSource.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !read.isEmpty || !said.isEmpty else { return }
         turns.append(ConversationTurn(speaker: speaker, said: said, read: read))
         if turns.count > 40 { turns.removeFirst(turns.count - 40) }
@@ -538,6 +497,7 @@ final class ConversationViewController: UIViewController {
             onAutoDetectEnabled: { [weak self] in self?.location.requestAuthorization() }
         )
         let pairBeforeSettings = viewModel.pair
+        settings.onCoverChange = { [weak self] covering in self?.visualizer.setPaused(covering, for: .covered) }
         settings.onDismiss = { [weak self] in
             guard let self else { return }
             self.visualizer.setPaused(false, for: .covered)
@@ -567,28 +527,10 @@ final class ConversationViewController: UIViewController {
         present(controller, animated: true)
     }
 
-    /// Orientation always follows the audience of the current text: your speech
-    /// (in their language) faces them; their reply (in your language) faces you.
-    func applyFlip(animated: Bool) {
-        let transform: CGAffineTransform = displayAudience == .local ? CGAffineTransform(rotationAngle: .pi) : .identity
-        let apply = {
-            self.translatedLabel.transform = transform
-            self.promptLabel.transform = transform
-        }
-        if animated {
-            UIView.animate(withDuration: 0.45, delay: 0, options: .curveEaseInOut, animations: apply)
-        } else {
-            apply()
-        }
-    }
-
-    func setAudience(_ audience: Side) {
-        guard displayAudience != audience else { return }
-        displayAudience = audience
-        applyFlip(animated: true)
-    }
-
     func updateLanguages(_ pair: LanguagePair) {
+        if pair != displayedPair {
+            [meButton.languageLabel, themButton.languageLabel, youLangButton, themLangButton].forEach { $0.dissolveNextChange(duration: 0.25) }
+        }
         displayedPair = pair
         meButton.languageLabel.text = LanguageNames.endonym(pair.traveler)
         themButton.languageLabel.text = LanguageNames.endonym(pair.local)
@@ -599,6 +541,17 @@ final class ConversationViewController: UIViewController {
         youLangButton.menu = makeLangMenu(isTraveler: true)
         themLangButton.menu = makeLangMenu(isTraveler: false)
         refreshResting()
+        relayout()
+    }
+
+    /// The aurora and the held button both follow the voice.
+    func showLevel(_ level: Float) {
+        visualizer.setLevel(level)
+        switch heldSide {
+        case .traveler: meButton.setLevel(level)
+        case .local: themButton.setLevel(level)
+        case nil: break
+        }
     }
 
     func pin(_ subview: UIView) {

@@ -46,10 +46,21 @@ extension ConversationViewController {
             MidgarLog.info("session notice \(notice)", category: .ui)
             configureNotice(notice)
         }
-        UIView.animate(withDuration: 0.25) { self.noticeButton.alpha = notice == nil ? 0 : 1 }
+        slideNotice(in: notice != nil)
+        refitCaption()
         noticeButton.isUserInteractionEnabled = (notice?.offersStore ?? false) || (notice != nil && offersPhraseInstead(of: notice))
         if let text = noticeButton.accessibilityLabel, notice != nil {
             UIAccessibility.post(notification: .announcement, argument: text)
+        }
+    }
+
+    /// The notice comes down from under the top bar and goes back up behind it.
+    private func slideNotice(in shown: Bool) {
+        let tucked = Motion.isReduced ? CGAffineTransform.identity : CGAffineTransform(translationX: 0, y: -14)
+        if shown, noticeButton.alpha == 0 { UIView.performWithoutAnimation { noticeButton.transform = tucked } }
+        Motion.settle {
+            self.noticeButton.alpha = shown ? 1 : 0
+            self.noticeButton.transform = shown ? .identity : tucked
         }
     }
 
@@ -119,7 +130,7 @@ extension ConversationViewController {
         guard features.offersPurchases, presentedViewController == nil,
               let store = CreditStoreSheet.makeController(
                 credits: credits, shortfall: shortfall, configuresSheet: !fullScreen,
-                onClose: { [weak self] in self?.visualizer.setPaused(false, for: .covered) })
+                onCoverChange: { [weak self] covering in self?.visualizer.setPaused(covering, for: .covered) })
         else { return }
         visualizer.setPaused(true, for: .covered)
         presentSheet(store)

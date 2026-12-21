@@ -71,7 +71,7 @@ struct ConversationCreditsTests {
 
         #expect(screen.conversation.presentedViewController === first)
         #expect(screen.conversation.visualizer.pauseReasons.contains(.covered))
-        (first as? CreditStoreHost)?.onClose?()
+        (first as? CreditStoreHost)?.onCoverChange?(false)
         #expect(!screen.conversation.visualizer.pauseReasons.contains(.covered))
         screen.window.isHidden = true
     }

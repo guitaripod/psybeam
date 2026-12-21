@@ -97,18 +97,6 @@ extension ConversationViewController {
         updateLanguages(viewModel.pair)
     }
 
-    /// Released without anything being translated: drop the dangling prompt and
-    /// bring back the resting caption (the last reply, or the idle hint), facing
-    /// whoever it was meant for.
-    func restoreResting() {
-        if hasTranslation { setAudience(translationAudience) }
-        refreshResting()
-        UIView.animate(withDuration: 0.25) {
-            self.promptLabel.alpha = 0
-            self.translatedLabel.alpha = 1
-        }
-    }
-
     /// Everything the screen says between turns: why nothing can happen yet
     /// (no consent), the first-run coach, or the idle hint. A translation on
     /// screen is left alone, and so is a turn in progress.
@@ -119,27 +107,24 @@ extension ConversationViewController {
         modeButton.isHidden = !features.showsTalkButtons || !viewModel.offersPhraseMode
         let showsConsentRecovery = needsConsent && consentDeclined
         let showsMicSettings = !showsRegionLine && !showsConsentRecovery && micDenied
-        consentButton.isHidden = !showsConsentRecovery
+        consentButton.setShown(showsConsentRecovery)
         consentButtonClearance.isActive = showsConsentRecovery
-        micSettingsButton.isHidden = !showsMicSettings
+        micSettingsButton.setShown(showsMicSettings)
         micSettingsButtonClearance.isActive = showsMicSettings
         refreshCoach()
-        guard heldSide == nil else { return }
+        guard heldSide == nil, awaitedWords == nil else { return }
         if showsRegionLine {
-            hasTranslation = false
-            sourceLabel.text = ""
+            dropTranslation()
             showResting(NSAttributedString(
                 string: MidgarModelRegion.unavailableMessage,
                 attributes: restingAttributes(size: 28, alpha: 0.85, style: .title1, maximumScale: 1.15)))
         } else if showsMicSettings {
-            hasTranslation = false
-            sourceLabel.text = ""
+            dropTranslation()
             let explanation = String(localized: "Microphone access is off, so Psybeam can’t hear you. Turn it on in Settings to translate.")
             showResting(NSAttributedString(
                 string: explanation, attributes: restingAttributes(size: 28, alpha: 0.85, style: .title1, maximumScale: 1.15)))
         } else if showsConsentRecovery {
-            hasTranslation = false
-            sourceLabel.text = ""
+            dropTranslation()
             let explanation = viewModel.offersPhraseMode
                 ? String(localized: "Live voice needs your OK to send speech to its cloud translator. Phrase mode, below, stays on this iPhone.")
                 : String(localized: "Psybeam needs your OK to send speech to its cloud translator.")
@@ -153,9 +138,11 @@ extension ConversationViewController {
         }
     }
 
-    func showResting(_ caption: NSAttributedString) {
-        translatedLabel.attributedText = caption
-        setAudience(.traveler)
+    /// Something the person has to settle first takes the caption's place, and the line heard with it.
+    private func dropTranslation() {
+        hasTranslation = false
+        captionSource = ""
+        setSourceLine("")
     }
 
     /// The coach's pointers: the button to hold next breathes, and once the
@@ -169,8 +156,15 @@ extension ConversationViewController {
         meButton.setBeckoning(beckoning == .traveler)
         themButton.setBeckoning(beckoning == .local)
         let line = idle ? coachLine() : nil
-        coachLabel.attributedText = line
-        UIView.animate(withDuration: 0.25) { self.coachLabel.alpha = line == nil ? 0 : 1 }
+        guard line != shownCoachLine else { return }
+        if let line {
+            if shownCoachLine != nil { coachLabel.dissolveNextChange() }
+            coachLabel.attributedText = line
+        }
+        shownCoachLine = line
+        Motion.fade { self.coachLabel.alpha = line == nil ? 0 : 1 }
+        refitCaption()
+        relayout()
     }
 
     /// Above the buttons: why the first hold is about to ask for the

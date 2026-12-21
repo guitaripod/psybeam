@@ -30,21 +30,33 @@ final class TranscriptView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// A new turn slides in under the others; anything else on the list stays as it is.
     func show(_ turns: [ConversationTurn]) {
-        let grew = turns.count != self.turns.count
+        let shown = self.turns
+        guard turns != shown else { return }
         self.turns = turns
-        emptyLabel.isHidden = !turns.isEmpty
-        tableView.reloadData()
-        guard grew else { return }
+        emptyLabel.setShown(turns.isEmpty)
+        let dropped = shown.count + 1 - turns.count
+        guard window != nil, !isHidden, !shown.isEmpty, (0...1).contains(dropped),
+              Array(shown.dropFirst(dropped)) == Array(turns.dropLast())
+        else {
+            tableView.reloadData()
+            scrollToLatest(animated: false)
+            return
+        }
+        tableView.performBatchUpdates {
+            if dropped == 1 { tableView.deleteRows(at: [IndexPath(row: 0, section: 0)], with: .fade) }
+            tableView.insertRows(at: [IndexPath(row: turns.count - 1, section: 0)], with: .fade)
+        }
         scrollToLatest()
     }
 
-    func scrollToLatest() {
+    func scrollToLatest(animated: Bool = true) {
         guard !turns.isEmpty else { return }
         tableView.layoutIfNeeded()
         let last = IndexPath(row: turns.count - 1, section: 0)
         guard tableView.numberOfRows(inSection: 0) > last.row else { return }
-        tableView.scrollToRow(at: last, at: .bottom, animated: true)
+        tableView.scrollToRow(at: last, at: .bottom, animated: animated && window != nil)
     }
 
     private func build() {
@@ -179,19 +191,13 @@ private final class TranscriptCell: UITableViewCell {
         captionLabel.textColor = UIColor.white.withAlphaComponent(0.92)
         captionLabel.numberOfLines = 3
         captionLabel.translatesAutoresizingMaskIntoConstraints = false
-        captionLabel.layer.shadowColor = UIColor.black.cgColor
-        captionLabel.layer.shadowOpacity = 0.6
-        captionLabel.layer.shadowRadius = 6
-        captionLabel.layer.shadowOffset = .zero
+        captionLabel.castLegibilityShadow()
 
         sourceLabel.font = .systemFont(ofSize: 12, weight: .regular)
         sourceLabel.textColor = UIColor.white.withAlphaComponent(0.55)
         sourceLabel.numberOfLines = 2
         sourceLabel.translatesAutoresizingMaskIntoConstraints = false
-        sourceLabel.layer.shadowColor = UIColor.black.cgColor
-        sourceLabel.layer.shadowOpacity = 0.6
-        sourceLabel.layer.shadowRadius = 6
-        sourceLabel.layer.shadowOffset = .zero
+        sourceLabel.castLegibilityShadow()
 
         contentView.addSubview(bar)
         contentView.addSubview(captionLabel)

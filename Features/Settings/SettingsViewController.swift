@@ -14,6 +14,9 @@ final class SettingsViewController: UINavigationController {
     let onBrightnessChanged: () -> Void
     let onAutoDetectEnabled: () -> Void
     var onDismiss: (() -> Void)?
+    /// Whether the sheet hides the screen under it: no longer as soon as it starts to leave, and again if a swipe down is
+    /// let go halfway.
+    var onCoverChange: ((Bool) -> Void)?
 
     private var cancellables = Set<AnyCancellable>()
     private var micModeTask: Task<Void, Never>?
@@ -56,8 +59,14 @@ final class SettingsViewController: UINavigationController {
         observeModelRegion()
     }
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isBeingDismissed { onCoverChange?(false) }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        onCoverChange?(true)
         MidgarSignals.noteScreen("settings")
         Task { await credits.refresh() }
         watchMicMode()

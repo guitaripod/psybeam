@@ -53,9 +53,13 @@ final class WaveVisualizerView: UIView {
         case offscreen
     }
 
-    /// One pixel per point: the aurora is soft noise with no edge to sharpen, so the display's 2x or 3x only multiplied
-    /// the shader's work by four or nine (17.6 ms of GPU a frame on an iPhone XS at 2x, 4.8 ms at 1x).
-    static let renderScale: CGFloat = 1
+    /// One pixel for every two points: the aurora is soft noise whose finest swirl spans some 40 points, so the display
+    /// scales it up without a visible difference, for a quarter of the shader's work at one pixel per point and a
+    /// thirty-sixth of it at 3x.
+    static let renderScale: CGFloat = 0.5
+
+    /// What the launch screen shows (`LaunchBackground`), so the app opens into the aurora without a flash.
+    static let ground = UIColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
 
     /// The aurora drifts slowly enough that half the frames are indistinguishable while nothing is being heard or
     /// said; a turn gets the full rate back, because the wave then follows the voice.
@@ -78,7 +82,7 @@ final class WaveVisualizerView: UIView {
         loop = WaveRenderLoop(renderer: renderer)
         super.init(frame: .zero)
         isUserInteractionEnabled = false
-        backgroundColor = UIColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
+        backgroundColor = Self.ground
         if let layer = layer as? CAMetalLayer {
             layer.device = device
             layer.pixelFormat = .bgra8Unorm
@@ -87,6 +91,14 @@ final class WaveVisualizerView: UIView {
             loop.start(on: layer)
         }
         apply(.idle)
+        followReduceMotion()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(followReduceMotion), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+    }
+
+    @objc private func followReduceMotion() {
+        let calm = Motion.isReduced
+        loop.update { $0.calm = calm }
     }
 
     @available(*, unavailable)

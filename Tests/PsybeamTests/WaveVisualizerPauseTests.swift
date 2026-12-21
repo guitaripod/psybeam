@@ -48,12 +48,12 @@ struct WaveVisualizerPauseTests {
         _ = window
     }
 
-    @Test("The aurora renders one pixel per point whatever the display's scale")
+    @Test("The aurora renders one pixel for every two points whatever the display's scale")
     func renderScale() {
         let (window, view) = shownVisualizer()
         view.contentScaleFactor = 3
         view.layoutIfNeeded()
-        #expect(view.drawableSize == CGSize(width: 1194, height: 834))
+        #expect(view.drawableSize == CGSize(width: 597, height: 417))
         _ = window
     }
 

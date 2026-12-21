@@ -9,6 +9,8 @@ nonisolated struct WaveInputs {
     var drawableSize = CGSize.zero
     var running = false
     var rate: Float = 30
+    /// Reduce Motion: the aurora drifts slowly and does not surge with the voice.
+    var calm = false
 }
 
 /// Draws the aurora on a thread of its own, paced by a display link on that thread's run loop. Waiting there for a
@@ -132,9 +134,9 @@ nonisolated final class WaveRenderer {
         var delta = Float(now - lastFrameTime)
         lastFrameTime = now
         if delta <= 0 || delta > 0.1 { delta = 1.0 / 60.0 }
-        accumulatedTime += delta
-        if inputs.bloom { bloomLevel = 1 }
-        ease(toward: inputs.style, level: inputs.level, delta: delta)
+        accumulatedTime += inputs.calm ? delta * 0.3 : delta
+        if inputs.bloom, !inputs.calm { bloomLevel = 1 }
+        ease(toward: inputs.style, level: inputs.calm ? 0 : inputs.level, delta: delta)
         uniforms.colorA = current.colorA
         uniforms.colorB = current.colorB
         uniforms.colorAccent = current.accent

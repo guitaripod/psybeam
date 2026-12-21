@@ -34,7 +34,7 @@ final class TalkButton: UIVisualEffectView {
         clipsToBounds = true
         layer.borderWidth = 2
         layer.borderColor = accent.withAlphaComponent(0.55).cgColor
-        contentView.backgroundColor = UIColor(white: 0.04, alpha: 0.42)
+        contentView.backgroundColor = Self.restingFill
 
         icon.tintColor = accent
         icon.contentMode = .center
@@ -90,16 +90,39 @@ final class TalkButton: UIVisualEffectView {
         icon.removeAllSymbolEffects()
         layer.removeAnimation(forKey: Self.beckonKey)
         if active {
-            icon.addSymbolEffect(.pulse, options: .repeat(.continuous))
+            if !Motion.isReduced { icon.addSymbolEffect(.pulse, options: .repeat(.continuous)) }
         } else {
             startBeckonIfNeeded()
         }
-        UIView.animate(withDuration: 0.18, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0.4) {
-            self.transform = active ? CGAffineTransform(scaleX: 1.06, y: 1.06) : .identity
+        Motion.settle(duration: active ? 0.22 : 0.34, bounce: active ? 0.2 : 0.3) {
+            self.transform = active && !Motion.isReduced ? CGAffineTransform(scaleX: 1.06, y: 1.06) : .identity
             self.layer.borderColor = self.accent.withAlphaComponent(active ? 1.0 : 0.55).cgColor
             self.layer.borderWidth = active ? 3 : 2
+            self.icon.tintColor = active ? .white : self.accent
+            self.contentView.backgroundColor = active ? self.fill(at: 0) : Self.restingFill
         }
     }
+
+    /// While held, the plate fills with its colour as the voice rises, so the thumb's own button shows it is being heard.
+    func setLevel(_ level: Float) {
+        guard isActive else { return }
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveLinear]) {
+            self.contentView.backgroundColor = self.fill(at: CGFloat(min(max(level, 0), 1)))
+        }
+    }
+
+    private static let restingFill = UIColor(white: 0.04, alpha: 0.42)
+
+    private func fill(at level: CGFloat) -> UIColor {
+        deepAccent.withAlphaComponent(0.55 + 0.35 * level)
+    }
+
+    /// The side's colour dark enough for the white name to stay readable on it.
+    private lazy var deepAccent: UIColor = {
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        accent.getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return UIColor(red: red * 0.42, green: green * 0.42, blue: blue * 0.42, alpha: 1)
+    }()
 
     /// The first-run coach's pointer: a slow breathing glow that says "this
     /// one" without looking like a live hold. Paused while the button is held.
@@ -116,7 +139,7 @@ final class TalkButton: UIVisualEffectView {
 
     private func startBeckonIfNeeded() {
         guard isBeckoning else { return }
-        icon.addSymbolEffect(.breathe, options: .repeat(.continuous))
+        if !Motion.isReduced { icon.addSymbolEffect(.breathe, options: .repeat(.continuous)) }
         let glow = CABasicAnimation(keyPath: "borderColor")
         glow.fromValue = accent.withAlphaComponent(0.55).cgColor
         glow.toValue = accent.cgColor
@@ -175,6 +198,14 @@ final class TalkButton: UIVisualEffectView {
         pressAccepted = false
         setActive(false)
         onRelease?()
+    }
+
+    /// VoiceOver's double tap is over at once, too short to speak in, so there one double tap starts the turn and the next
+    /// ends it.
+    override func accessibilityActivate() -> Bool {
+        pressAccepted ? endHold() : beginHold()
+        accessibilityTraits = pressAccepted ? [.button, .selected] : .button
+        return true
     }
 
     override var canBecomeFocused: Bool { true }

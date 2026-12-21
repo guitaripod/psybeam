@@ -29,7 +29,6 @@ extension ConversationViewController {
         configureConsentButton()
         configureMicSettingsButton()
         configureNoticeButton()
-        applyFlip(animated: false)
 
         buttonRow.addArrangedSubview(meButton)
         buttonRow.addArrangedSubview(themButton)
@@ -74,10 +73,9 @@ extension ConversationViewController {
             captionCenter,
             promptCenter,
 
-            statusLabel.bottomAnchor.constraint(equalTo: translatedLabel.topAnchor, constant: -22),
+            statusLabel.topAnchor.constraint(greaterThanOrEqualTo: gearGlass.bottomAnchor, constant: 34).ranked(Self.belowTopBar),
             statusLabel.centerXAnchor.constraint(equalTo: captionColumn.centerXAnchor),
 
-            sourceLabel.topAnchor.constraint(equalTo: translatedLabel.bottomAnchor, constant: 16),
             sourceLabel.leadingAnchor.constraint(equalTo: captionColumn.leadingAnchor),
             sourceLabel.trailingAnchor.constraint(equalTo: captionColumn.trailingAnchor),
 
@@ -97,6 +95,14 @@ extension ConversationViewController {
             coachLabel.leadingAnchor.constraint(equalTo: captionColumn.leadingAnchor),
             coachLabel.trailingAnchor.constraint(equalTo: captionColumn.trailingAnchor),
             coachLabel.topAnchor.constraint(greaterThanOrEqualTo: sourceLabel.bottomAnchor, constant: 12),
+        ] + translationHeroConstraints
+    }
+
+    /// The status above and the heard line below whichever label holds the stage.
+    func heroConstraints(around hero: UILabel) -> [NSLayoutConstraint] {
+        [
+            statusLabel.bottomAnchor.constraint(equalTo: hero.topAnchor, constant: -Self.statusGap),
+            sourceLabel.topAnchor.constraint(equalTo: hero.bottomAnchor, constant: Self.sourceGap),
         ]
     }
 
@@ -155,22 +161,23 @@ extension ConversationViewController {
 
             captionCard.leadingAnchor.constraint(equalTo: captionColumn.leadingAnchor, constant: -12),
             captionCard.trailingAnchor.constraint(equalTo: captionColumn.trailingAnchor, constant: 12),
-            cardTopAtStatus,
-            cardTopAtPrompt,
+            cardTop,
             captionCard.bottomAnchor.constraint(equalTo: sourceLabel.bottomAnchor, constant: 22),
         ]
     }
+
     /// The caption sits just above centre, but gives way upward rather than let
     /// it and its source line run into the coach line above the buttons. That
     /// happens with a long caption on the smallest screens, including the
     /// 375×667 window an iPad runs this iPhone app in. Centring ranks just
     /// below the labels' compression resistance, so the caption moves instead
     /// of the coach line or the cloud badge being squeezed.
-    func makeCaptionCenter() -> NSLayoutConstraint {
-        let center = translatedLabel.centerYAnchor.constraint(equalTo: convoRoot.centerYAnchor, constant: -40)
-        center.priority = .defaultHigh - 1
-        return center
+    func makeCaptionCenter(for label: UILabel) -> NSLayoutConstraint {
+        label.centerYAnchor.constraint(equalTo: convoRoot.centerYAnchor, constant: -40).ranked(.defaultHigh - 1)
     }
+
+    /// Staying clear of the top bar outranks centring and gives way to the words' own height.
+    static let belowTopBar = UILayoutPriority(UILayoutPriority.defaultHigh.rawValue - 0.5)
 
     /// Centred when it fits, but free to slide right: centred, the room left of
     /// it ends at the gear, which on a 375pt screen is too narrow for two long
@@ -205,13 +212,13 @@ extension ConversationViewController {
         controlColumnConstraints.1.constant = plan.controlColumn.upperBound
         languageBarCenterX.constant = plan.languageBarCenterX
         captionCenter.constant = plan.captionCenterOffset
-        promptCenter.constant = plan.captionCenterOffset - Self.promptAboveCaption
+        promptCenter.constant = plan.captionCenterOffset
         buttonRowHeight.constant = plan.buttonRowHeight
         meButton.setScale(plan.controlScale)
         themButton.setScale(plan.controlScale)
         railWidth.constant = plan.transcriptWidth
         transcriptRail.isHidden = plan.transcriptWidth == 0
-        transcriptRail.show(turns)
+        if !transcriptRail.isHidden { transcriptRail.show(turns) }
         if previous?.arrangement != plan.arrangement { applyArrangement(plan.arrangement) }
         if previous?.captionPointSize != plan.captionPointSize { captionSizeChanged() }
     }
@@ -230,8 +237,10 @@ extension ConversationViewController {
     }
 
     func captionSizeChanged() {
-        translatedLabel.font = captionFont
-        refreshResting()
+        UIView.performWithoutAnimation {
+            refreshResting()
+            refitCaption()
+        }
     }
 
     /// The fold's frame and whether the device is bent enough for it to be a
@@ -248,5 +257,12 @@ extension ConversationViewController {
         }
         #endif
         return nil
+    }
+}
+
+extension NSLayoutConstraint {
+    func ranked(_ priority: UILayoutPriority) -> NSLayoutConstraint {
+        self.priority = priority
+        return self
     }
 }

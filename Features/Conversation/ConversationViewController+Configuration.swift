@@ -82,13 +82,26 @@ extension ConversationViewController {
 
     @objc func swapLanguages() {
         impact.impactOccurred()
+        turnSwapArrows()
         viewModel.swapLanguages()
         setFirstRun(.done)
     }
 
+    /// Half a turn as the names change places. The arrows look the same upside down, so they can rest where they began.
+    private func turnSwapArrows() {
+        guard !Motion.isReduced else { return }
+        swapButton.transform = .identity
+        Motion.settle(duration: 0.45, bounce: 0.25) {
+            self.swapButton.transform = CGAffineTransform(rotationAngle: .pi)
+        } completion: { finished in
+            if finished { self.swapButton.transform = .identity }
+        }
+    }
+
     func configureLabels() {
         statusLabel.font = .systemFont(ofSize: 14, weight: .heavy)
-        statusLabel.textColor = .clear
+        statusLabel.text = " "
+        statusLabel.alpha = 0
         statusLabel.textAlignment = .center
         statusLabel.setContentHuggingPriority(.required, for: .vertical)
 
@@ -108,7 +121,8 @@ extension ConversationViewController {
         sourceLabel.font = .systemFont(ofSize: 17, weight: .medium)
         sourceLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         sourceLabel.textAlignment = .center
-        sourceLabel.numberOfLines = 0
+        sourceLabel.numberOfLines = 4
+        sourceLabel.lineBreakMode = .byTruncatingHead
 
         coachLabel.textAlignment = .center
         coachLabel.numberOfLines = 0
@@ -116,11 +130,8 @@ extension ConversationViewController {
 
         for label in [statusLabel, translatedLabel, sourceLabel, promptLabel, coachLabel] {
             label.translatesAutoresizingMaskIntoConstraints = false
-            label.layer.shadowColor = UIColor.black.cgColor
-            label.layer.shadowOpacity = 0.6
-            label.layer.shadowRadius = 6
-            label.layer.shadowOffset = .zero
-            label.layer.masksToBounds = false
+            label.contentMode = .center
+            label.castLegibilityShadow()
         }
     }
 
@@ -192,14 +203,10 @@ extension ConversationViewController {
             text.append(NSAttributedString(string: "  "))
             text.append(NSAttributedString(attachment: chevron))
         }
+        cloudBadge.dissolveNextChange()
         cloudBadge.attributedText = text
         cloudBadge.textAlignment = .center
         cloudBadge.translatesAutoresizingMaskIntoConstraints = false
-        cloudBadge.layer.shadowColor = UIColor.black.cgColor
-        cloudBadge.layer.shadowOpacity = 0.9
-        cloudBadge.layer.shadowRadius = 8
-        cloudBadge.layer.shadowOffset = .zero
-        cloudBadge.layer.masksToBounds = false
         cloudBadge.isAccessibilityElement = true
         cloudBadge.accessibilityLabel = isPhrase ? String(localized: "Translated on this iPhone") : String(localized: "Translated by cloud AI")
     }
@@ -209,6 +216,7 @@ extension ConversationViewController {
     /// the words keeps it readable over the shader's white highlights without
     /// taking a wider footprint than the badge already had.
     func installCloudBadgePill() {
+        cloudBadge.castLegibilityShadow(opacity: 0.9, radius: 8)
         cloudBadgePill.backgroundColor = UIColor(white: 0.04, alpha: 0.5)
         cloudBadgePill.layer.cornerRadius = 11
         cloudBadgePill.layer.cornerCurve = .continuous

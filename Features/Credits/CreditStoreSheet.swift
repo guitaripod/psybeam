@@ -93,9 +93,9 @@ extension CreditStoreSheet {
     /// height for the pack, which grows to large. Without a store (a demo capture) it opens on the pack. Nil where the
     /// app has no wallet (a test host).
     /// `configuresSheet` is false where the caller presents it full screen, since asking a hosting controller for its
-    /// sheet controller fixes it to a page sheet for good. `onClose` runs once the sheet has left the screen.
+    /// sheet controller fixes it to a page sheet for good. `onCoverChange` says whether the sheet hides the screen under it.
     static func makeController(
-        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true, onClose: (() -> Void)? = nil
+        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true, onCoverChange: ((Bool) -> Void)? = nil
     ) -> UIViewController? {
         guard let source = credits.source else {
             return nil
@@ -106,7 +106,7 @@ extension CreditStoreSheet {
             store: store, source: source, opensOnPack: opensOnPack, shortfall: shortfall,
             purchased: { Task { await credits.refreshUntilPlanArrives() } })
         let host = CreditStoreHost(rootView: sheet)
-        host.onClose = onClose
+        host.onCoverChange = onCoverChange
         if configuresSheet, let controller = host.sheetPresentationController {
             controller.detents = opensOnPack ? [.medium(), .large()] : [.large()]
             controller.prefersGrabberVisible = true
@@ -115,13 +115,24 @@ extension CreditStoreSheet {
     }
 }
 
-/// The store's hosting controller, which says when the sheet has left the screen.
+/// The store's hosting controller, which says whether it hides the screen under it: no longer as soon as it starts to
+/// leave, and again if a swipe down is let go halfway.
 final class CreditStoreHost: UIHostingController<CreditStoreSheet> {
-    var onClose: (() -> Void)?
+    var onCoverChange: ((Bool) -> Void)?
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        onCoverChange?(true)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isBeingDismissed { onCoverChange?(false) }
+    }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isBeingDismissed || presentingViewController == nil else { return }
-        onClose?()
+        onCoverChange?(false)
     }
 }
