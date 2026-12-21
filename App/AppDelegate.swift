@@ -23,7 +23,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         PsybeamMidgar.configureLogging()
-        _ = DatabaseManager.shared
+        Task.detached(priority: .utility) { _ = DatabaseManager.shared }
         PsybeamMidgar.shared.start()
         MidgarHeroRenderer.prepare()
         ReviewPrompt.start()

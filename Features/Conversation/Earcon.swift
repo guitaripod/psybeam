@@ -4,20 +4,26 @@ import AVFoundation
 /// person across the table. Synthesized to PCM in-process (no bundled asset) and
 /// played into the WebRTC-owned audio session, so VPIO echo-cancellation keeps it
 /// out of the captured audio.
-@MainActor
-final class Earcon {
-    private let player: AVAudioPlayer?
+///
+/// Everything touches the player on a queue of its own: starting one waits for the audio hardware, which on an iPhone XS
+/// held the main thread for about 100 ms at the moment their turn began.
+nonisolated final class Earcon: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.guitaripod.psybeam.earcon", qos: .userInteractive)
+    private var player: AVAudioPlayer?
 
     init() {
-        player = Self.makeChime().flatMap { try? AVAudioPlayer(data: $0) }
-        player?.volume = 1.0
-        player?.prepareToPlay()
+        queue.async { [self] in
+            player = Self.makeChime().flatMap { try? AVAudioPlayer(data: $0) }
+            player?.prepareToPlay()
+        }
     }
 
     func play() {
-        guard let player else { return }
-        player.currentTime = 0
-        player.play()
+        queue.async { [self] in
+            guard let player else { return }
+            player.currentTime = 0
+            player.play()
+        }
     }
 
     private static func makeChime() -> Data? {
