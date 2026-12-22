@@ -1,4 +1,5 @@
 import AVFoundation
+import MidgarBoardUI
 import MidgarCore
 import MidgarCredits
 import MidgarUI
@@ -149,7 +150,7 @@ extension SettingsViewController {
         ) { [weak self] in self?.sharePsybeam() }
         let rate = MidgarSettingsRow.link(
             id: "rate", title: String(localized: "Rate Psybeam"), systemImage: "star.fill", url: Links.writeReview)
-        return [share, rate, .support(subject: "Psybeam"), .version()]
+        return [share, rate, MidgarBugBoard.settingsRow(), .support(subject: "Psybeam"), .version()]
     }
 
     private func pickLanguage(isTraveler: Bool) {

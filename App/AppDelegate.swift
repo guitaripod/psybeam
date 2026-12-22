@@ -1,9 +1,7 @@
 import UIKit
 import MidgarCore
 import MidgarStage
-#if DEBUG
 import MidgarUI
-#endif
 
 enum OrientationCoordinator {
     static let mask: UIInterfaceOrientationMask = .allButUpsideDown
@@ -24,6 +22,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         PsybeamMidgar.configureLogging()
         Task.detached(priority: .utility) { _ = DatabaseManager.shared }
+        MidgarTheme.install(.psybeam)
         PsybeamMidgar.shared.start()
         MidgarHeroRenderer.prepare()
         ReviewPrompt.start()

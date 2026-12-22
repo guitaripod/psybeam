@@ -2,6 +2,7 @@ import PsybeamCore
 import Combine
 import Foundation
 import UIKit
+import MidgarBoardUI
 import MidgarCore
 import MidgarUI
 
@@ -46,8 +47,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         sizeWindowForVerificationIfAsked(window)
         #endif
 
+        MidgarBugBoard.handle(connectionOptions)
         reportAdAttributionOnce()
         MidgarLog.info("scene connected", category: .app)
+    }
+
+    /// The one quick action on the app's Home Screen icon opens the bug board.
+    func windowScene(
+        _ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void
+    ) {
+        completionHandler(MidgarBugBoard.handle(shortcutItem))
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

@@ -48,6 +48,7 @@ scripts/ios-test.sh      # PsybeamCore (SPM) + hosted iOS TranslationLeg tests o
 - No Combine in `PsybeamCore`. The `@MainActor` VM consumes streams in a `Task` and republishes through its own `PassthroughSubject<T, Never>` (never `@Published`); VCs bind in `viewDidLoad` with `Set<AnyCancellable>` and `.receive(on: DispatchQueue.main)`.
 - GRDB: `nonisolated struct` records, `registerMigration("vN")`, migrations never edited after release; on-device only, transcripts never leave the phone.
 - Liquid Glass on iOS 26 with `.systemThinMaterial` fallback on iOS 18. Settings is `MidgarSettingsViewController`. `ConversationViewController` is split into extensions, so its members are internal.
+- Report a Bug: MidgarKit's Bug Board, installed in `PsybeamMidgar`, opened from Settings, the Home Screen quick action and the banner after a screenshot (see `docs/bug-board.md` in the monorepo).
 - No comments, no MARK, no file headers; extract a named method with a `///` doc comment. SPM only. Swift Testing, never XCTest.
 
 ## More in docs/agent-notes.md
