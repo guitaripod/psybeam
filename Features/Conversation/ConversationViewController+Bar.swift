@@ -72,7 +72,7 @@ extension ConversationViewController {
 
     @objc func openMinutes() {
         impact.impactOccurred()
-        presentStoreIfPossible()
+        presentStoreIfPossible(placement: .entry)
     }
 
     /// The minutes item is a live balance, so it is rebuilt when the wallet

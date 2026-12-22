@@ -83,7 +83,7 @@ private struct Stage {
         window.windowLevel = .alert + 1
         window.overrideUserInterfaceStyle = style
         window.rootViewController = UIHostingController(rootView: CreditStoreSheet(
-            store: store, source: credits, opensOnPack: opensOnPack, shortfall: nil, purchased: {}))
+            store: store, source: credits, opensOnPack: opensOnPack, placement: .entry, purchased: {}))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(4))
         window.rootViewController?.view.layoutIfNeeded()

@@ -193,7 +193,7 @@ extension SettingsViewController {
     }
 
     private func openStore() {
-        guard let store = CreditStoreSheet.makeController(credits: credits) else { return }
+        guard let store = CreditStoreSheet.makeController(credits: credits, placement: .settings) else { return }
         present(store, animated: true)
     }
 

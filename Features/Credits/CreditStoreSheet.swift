@@ -1,5 +1,6 @@
 import MidgarCommerce
 import MidgarCommerceUI
+import MidgarCore
 import MidgarCreditsUI
 import MidgarUI
 import SwiftUI
@@ -8,11 +9,13 @@ import UIKit
 /// What Psybeam sells, in one sheet (Midgar D67): the plans first, on MidgarKit's plan paywall with its legal footer and
 /// the week chosen, and the pack of minutes that never expire one tap away. Someone who already holds a plan opens on
 /// the pack, which tops the plan up. `shortfall` is how many more minutes an action needs, or nil when the person opened
-/// the store themselves or the failing call did not say.
+/// the store themselves or the failing call did not say, and `placement` where it was opened from, which it counts itself
+/// as shown with.
 struct CreditStoreSheet: View {
     let store: MidgarStore?
     let source: any MidgarCreditStoreSource
     let opensOnPack: Bool
+    let placement: MidgarSignal.Placement
     var shortfall: Int?
     let purchased: @MainActor () -> Void
 
@@ -25,7 +28,7 @@ struct CreditStoreSheet: View {
                 if opensOnPack || store == nil {
                     pack
                 } else if let store {
-                    MidgarPlanPaywall(configuration: Self.configuration, store: store) { event in
+                    MidgarPlanPaywall(configuration: Self.configuration, store: store, placement: placement) { event in
                         guard event.isSuccess else { return }
                         purchased()
                         dismiss()
@@ -53,7 +56,8 @@ struct CreditStoreSheet: View {
             allowanceTitles: [PsybeamPacks.planAllowanceID: String(localized: "Plan minutes")],
             allowancesTitle: String(localized: "Your plan"),
             unit: .minutes,
-            stage: CreditStoreStage.stage
+            stage: CreditStoreStage.stage,
+            placement: placement
         )
         .navigationTitle(String(localized: "Minutes"))
         .navigationBarTitleDisplayMode(.inline)
@@ -95,7 +99,8 @@ extension CreditStoreSheet {
     /// `configuresSheet` is false where the caller presents it full screen, since asking a hosting controller for its
     /// sheet controller fixes it to a page sheet for good. `onCoverChange` says whether the sheet hides the screen under it.
     static func makeController(
-        credits: CreditsModel, shortfall: Int? = nil, configuresSheet: Bool = true, onCoverChange: ((Bool) -> Void)? = nil
+        credits: CreditsModel, placement: MidgarSignal.Placement, shortfall: Int? = nil, configuresSheet: Bool = true,
+        onCoverChange: ((Bool) -> Void)? = nil
     ) -> UIViewController? {
         guard let source = credits.source else {
             return nil
@@ -103,7 +108,7 @@ extension CreditStoreSheet {
         let store = PsybeamMidgar.shared.store
         let opensOnPack = credits.hasPlan || store == nil
         let sheet = CreditStoreSheet(
-            store: store, source: source, opensOnPack: opensOnPack, shortfall: shortfall,
+            store: store, source: source, opensOnPack: opensOnPack, placement: placement, shortfall: shortfall,
             purchased: { Task { await credits.refreshUntilPlanArrives() } })
         let host = CreditStoreHost(rootView: sheet)
         host.onCoverChange = onCoverChange

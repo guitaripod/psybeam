@@ -124,12 +124,13 @@ extension ConversationViewController {
 
     /// On a 402 from /start (out of credits) the leg surfaces `.quotaExhausted`; present the credit store so the user can
     /// top up minutes. The 402 of a session start does not say how many credits the session needed, so the store opens
-    /// without a shortfall; a call that reports one passes it.
-    func presentStoreIfPossible(shortfall: Int? = nil) {
+    /// without a shortfall; a call that reports one passes it. Running out or low is what opens it, unless the caller says
+    /// the person came for it themselves.
+    func presentStoreIfPossible(shortfall: Int? = nil, placement: MidgarSignal.Placement = .limit) {
         let fullScreen = VerticalBar.isPresent(in: traitCollection)
         guard features.offersPurchases, presentedViewController == nil,
               let store = CreditStoreSheet.makeController(
-                credits: credits, shortfall: shortfall, configuresSheet: !fullScreen,
+                credits: credits, placement: placement, shortfall: shortfall, configuresSheet: !fullScreen,
                 onCoverChange: { [weak self] covering in self?.visualizer.setPaused(covering, for: .covered) })
         else { return }
         visualizer.setPaused(true, for: .covered)

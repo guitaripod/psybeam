@@ -48,6 +48,7 @@ struct ConversationCreditsTests {
 
         let store = try #require(presentedStore(of: screen))
         #expect(store.rootView.shortfall == nil)
+        #expect(store.rootView.placement == .limit)
         #expect(screen.conversation.knownBalance == 0)
         screen.window.isHidden = true
     }
@@ -59,6 +60,15 @@ struct ConversationCreditsTests {
 
         let store = try #require(presentedStore(of: screen))
         #expect(store.rootView.shortfall == 7)
+        screen.window.isHidden = true
+    }
+
+    @Test func theMinutesButtonOpensTheStoreAsSomethingThePersonCameFor() throws {
+        let screen = try show(credits: CreditsModel(source: ScriptedWallet(credits: 9)))
+
+        screen.conversation.openMinutes()
+
+        #expect(try #require(presentedStore(of: screen)).rootView.placement == .entry)
         screen.window.isHidden = true
     }
 
