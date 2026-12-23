@@ -1,5 +1,6 @@
 import AVFoundation
 import Combine
+import MidgarBoardUI
 import MidgarCore
 import MidgarPortal
 import MidgarUI
@@ -26,7 +27,7 @@ final class SettingsViewController: UINavigationController {
     private lazy var list = MidgarSettingsViewController(
         title: String(localized: "Settings"),
         sections: makeSections(),
-        portalCardView: MidgarEntryView(config: PsybeamMidgar.shared.portalConfig),
+        portalCards: [MidgarEntryView(config: PsybeamMidgar.shared.portalConfig), MidgarBugBoardEntryView()],
         theme: .psybeam
     )
 
