@@ -6,6 +6,7 @@ import Foundation
 enum Links {
     static let privacyPolicy = URL(string: "https://midgarcorp.cc/legal/psybeam/privacy")!
     static let termsOfUse = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    static let appStore = URL(string: "https://apps.apple.com/app/id6777952645")!
-    static let writeReview = URL(string: "https://apps.apple.com/app/id6777952645?action=write-review")!
+    static let appStoreID = "6777952645"
+    static let appStore = URL(string: "https://apps.apple.com/app/id\(appStoreID)")!
+    static let writeReview = URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review")!
 }

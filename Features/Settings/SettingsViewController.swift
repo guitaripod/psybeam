@@ -27,7 +27,7 @@ final class SettingsViewController: UINavigationController {
     private lazy var list = MidgarSettingsViewController(
         title: String(localized: "Settings"),
         sections: makeSections(),
-        portalCards: [MidgarEntryView(config: PsybeamMidgar.shared.portalConfig), MidgarBugBoardEntryView()],
+        portalCards: [MidgarEntryView(config: PsybeamMidgar.shared.portalConfig), MidgarFeedbackView(appStoreID: Links.appStoreID)],
         theme: .psybeam
     )
 
