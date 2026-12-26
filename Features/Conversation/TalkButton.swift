@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 final class TalkButton: UIVisualEffectView {
@@ -141,6 +142,7 @@ final class TalkButton: UIVisualEffectView {
         guard isBeckoning else { return }
         if !Motion.isReduced { icon.addSymbolEffect(.breathe, options: .repeat(.continuous)) }
         let glow = CABasicAnimation(keyPath: "borderColor")
+        glow.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         glow.fromValue = accent.withAlphaComponent(0.55).cgColor
         glow.toValue = accent.cgColor
         glow.duration = 0.9

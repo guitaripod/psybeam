@@ -1,4 +1,5 @@
 import Metal
+import MidgarCore
 import QuartzCore
 
 /// What the main thread asks of the aurora. The drawing thread reads it once a frame.
@@ -67,7 +68,7 @@ nonisolated final class WaveRenderLoop: NSObject, @unchecked Sendable {
         guard let link else { return }
         if rate != askedRate {
             askedRate = rate
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+            link.preferredFrameRateRange = .single(rate)
         }
         link.isPaused = !running
     }
