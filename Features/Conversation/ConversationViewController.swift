@@ -3,6 +3,7 @@ import Combine
 import PsybeamCore
 import UIKit
 import MidgarCore
+import MidgarOffersUI
 
 final class ConversationViewController: UIViewController {
     let viewModel: ConversationViewModel
@@ -161,6 +162,7 @@ final class ConversationViewController: UIViewController {
         layoutConvo()
         bind()
         installBarChrome()
+        welcomeCampaigns()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ConversationViewController, _) in
             self.refreshResting()
         }
@@ -172,6 +174,19 @@ final class ConversationViewController: UIViewController {
         } else {
             startSession()
         }
+    }
+
+    /// Gives a campaign its ribbon under the top bar while the screen rests: never before the walkthrough is done, over a
+    /// notice, or once anyone has spoken, and only where the app sells minutes.
+    private func welcomeCampaigns() {
+        MidgarOfferRibbon.attach(to: self, below: languageBarHost, isGoodMoment: { [weak self] in self?.isResting ?? false }) { [weak self] _ in
+            self?.presentStoreIfPossible(placement: .ribbon)
+        }
+    }
+
+    private var isResting: Bool {
+        features.offersPurchases && firstRun == .done && shownNotice == nil && !hasTranslation && turns.isEmpty
+            && heldSide == nil && awaitedWords == nil && pendingTurns.isEmpty
     }
 
     var isDemo: Bool {
